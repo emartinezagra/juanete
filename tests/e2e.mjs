@@ -1,0 +1,218 @@
+// Partidas completas en un móvil emulado, con toques reales. Uso: npm run test:e2e
+import assert from 'node:assert/strict';
+import { chromium, devices } from 'playwright';
+import { preview } from 'vite';
+
+const PORT = 4196;
+const srv = await preview({ preview: { port: PORT }, logLevel: 'error' });
+const base = `http://localhost:${PORT}/`;
+const browser = await chromium.launch();
+const errors = [];
+let failed = 0;
+async function check(name, device, fn) {
+  const ctx = await browser.newContext({ ...devices[device], defaultBrowserType: undefined, locale: 'es-ES' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
+  try { await fn(page, ctx); console.log(`✔ ${name} [${device}]`); } catch (e) { failed++; console.log(`✖ ${name} [${device}]\n  ${e.message}`); }
+  await ctx.close();
+}
+const screen = (p) => p.getAttribute('#app', 'data-screen');
+const over = (p) => p.waitForSelector('[data-screen=over]', { timeout: 30000 });
+const shareText = async (p) => new URL(await p.getAttribute('#btn-share', 'href')).searchParams.get('text');
+async function touch(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const { width, height } = page.viewportSize();
+  const pts = new Map();
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [...pts.values()] });
+  return {
+    down: (side) => { pts.set(side, { x: side < 0 ? width * 0.25 : width * 0.75, y: height * 0.88, id: side < 0 ? 1 : 2 }); return send('touchStart'); },
+    up: () => { pts.clear(); return send('touchEnd'); },
+  };
+}
+
+await check('empieza con un toque y sin scroll ni zoom', 'iPhone 13', async (p) => {
+  await p.goto(base);
+  assert.ok(await p.isVisible('text=Juanete acaba de operarse los pies'));
+  await p.tap('#btn-start');
+  assert.equal(await screen(p), 'play');
+  const s = await p.evaluate(() => { window.scrollTo(0, 500); const e = document.scrollingElement; return [e.scrollTop, e.scrollHeight - innerHeight, e.scrollWidth - innerWidth]; });
+  assert.deepEqual(s, [0, 0, 0]);
+});
+
+await check('los botones táctiles inclinan a Juanete hacia su lado', 'Pixel 7', async (p) => {
+  for (const side of [-1, 1]) {
+    await p.goto(`${base}?debug`);
+    await p.tap('#btn-start');
+    const t = await touch(p);
+    await t.down(side);
+    await p.waitForTimeout(650);
+    const th = await p.evaluate(() => juanete.world.physics.theta);
+    assert.ok(await p.evaluate((s) => document.getElementById(s < 0 ? 'btn-left' : 'btn-right').classList.contains('down'), side));
+    await t.up();
+    await p.waitForTimeout(50);
+    assert.equal(await p.evaluate(() => juanete.input.dir), 0);
+    assert.ok(th * side > 0.1, `lado ${side}: ${th}`);
+  }
+});
+
+await check('con pulsaciones reales se puede jugar y pasar de 25 m', 'iPhone 13', async (p) => {
+  await p.goto(`${base}?debug`);
+  await p.tap('#btn-start');
+  const t = await touch(p);
+  let cur = 0;
+  let d = 0;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 40000) {
+    const s = await p.evaluate(() => ({ e: juanete.world.physics.theta + juanete.world.physics.omega * 0.4, d: juanete.world.distance, f: juanete.world.physics.fallen }));
+    d = s.d;
+    if (s.f || d > 26) break;
+    const want = Math.abs(s.e) < 0.07 ? 0 : s.e > 0 ? -1 : 1;
+    if (want !== cur) { if (cur) await t.up(); if (want) await t.down(want); cur = want; }
+    await p.waitForTimeout(40);
+  }
+  assert.ok(d > 25, `se quedó en ${d.toFixed(1)} m`);
+});
+
+await check('caída, resultado, récord persistente y reintento', 'iPhone SE', async (p) => {
+  await p.goto(base);
+  await p.tap('#btn-start');
+  const t = await touch(p);
+  await t.down(1);
+  await over(p);
+  await t.up();
+  await p.waitForTimeout(1200);
+  const m = Number(await p.textContent('#over-m'));
+  assert.ok(m >= 0 && m < 10);
+  assert.ok(await p.isVisible('#over-local'), 'en local debe avisar de que el enlace no sirve');
+  assert.ok((await p.textContent('#over-comment')).length > 10);
+  // Todo cabe en pantalla
+  for (const id of ['#over-m', '#btn-share', '#btn-retry', '#btn-copy']) {
+    const b = await p.locator(id).boundingBox();
+    const v = p.viewportSize();
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height, `${id} se sale`);
+  }
+  const best = await p.evaluate(() => localStorage.getItem('juanete.record'));
+  assert.equal(Number(best ?? 0), m);
+  await p.tap('#btn-retry');
+  assert.equal(await screen(p), 'play');
+  await p.evaluate(() => localStorage.setItem('juanete.record', '88'));
+  await p.reload();
+  await p.tap('#btn-start');
+  assert.equal(await p.textContent('#best'), 'Récord 88 m');
+});
+
+await check('el botón abre WhatsApp con el mensaje', 'Pixel 7', async (p, ctx) => {
+  await ctx.route('https://wa.me/**', (r) => r.fulfill({ status: 200, body: 'ok' }));
+  await p.goto(base);
+  await p.tap('#btn-start');
+  await p.keyboard.down('ArrowRight');
+  await over(p);
+  await p.waitForTimeout(600);
+  const [popup] = await Promise.all([ctx.waitForEvent('page'), p.tap('#btn-share')]);
+  await popup.waitForLoadState();
+  const u = new URL(popup.url());
+  assert.equal(u.host, 'wa.me');
+  assert.ok(u.searchParams.get('text').includes('JUANETE') && u.searchParams.get('text').includes(base));
+});
+
+await check('cadena de retos: A reta, B pierde, C gana, D recibe la nueva marca', 'iPhone 13', async (p) => {
+  const finishAt = async (d) => {
+    await p.evaluate((d) => { juanete.world.distance = d; juanete.world.physics.theta = 1.1; }, d);
+    await over(p);
+    const text = await shareText(p);
+    return { text, link: text.match(/https?:\S+/)[0] };
+  };
+  const enter = async (url) => { await p.goto(url + (url.includes('?') ? '&' : '?') + 'debug'); };
+  await enter(base);
+  await p.tap('#btn-start');
+  const a = await finishAt(40.7);
+  assert.ok(a.text.includes('40 metros') && a.link.endsWith('?challenge=40'), a.link);
+  await enter(a.link);
+  assert.match(await p.textContent('#challenge'), /Te han retado a superar los 40 metros de Juanete/);
+  await p.tap('#btn-start');
+  assert.equal(await p.textContent('#goal-label'), 'Reto: 40 m');
+  const b = await finishAt(30);
+  assert.ok(b.text.includes('ganado por 10 metros') && b.link.endsWith('?challenge=40'));
+  assert.match(await p.textContent('#over-badge'), /faltado 10 m/);
+  await enter(b.link);
+  await p.tap('#btn-start');
+  const c = await finishAt(55.2);
+  assert.ok(c.text.includes('Tus 40 metros') && c.link.endsWith('?challenge=55'));
+  assert.match(await p.textContent('#over-badge'), /Reto superado/);
+  await enter(c.link);
+  assert.match(await p.textContent('#challenge'), /55 metros/);
+});
+
+await check('pausa al salir y vuelve donde estaba; el sonido recuerda su estado', 'Pixel 7', async (p) => {
+  await p.goto(`${base}?debug`);
+  await p.tap('#btn-start');
+  await p.waitForTimeout(400);
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.equal(await screen(p), 'pause');
+  const x = await p.evaluate(() => juanete.world.physics.x);
+  await p.waitForTimeout(400);
+  assert.equal(await p.evaluate(() => juanete.world.physics.x), x);
+  await p.tap('#btn-resume');
+  assert.equal(await screen(p), 'play');
+  assert.equal(await p.evaluate(() => juanete.audio.ctx.state), 'running');
+  await p.tap('#btn-mute');
+  await p.reload();
+  assert.equal(await p.getAttribute('#btn-mute', 'aria-label'), 'Activar sonido');
+});
+
+await check('la música y el trombón triste suenan sin saturar y se callan; no hay voces', 'Pixel 7', async (p) => {
+  await p.goto(`${base}?debug`);
+  await p.tap('#btn-start');
+  const r = await p.evaluate(async () => {
+    const a = juanete.audio; juanete.autopilot = (w) => { w.physics.theta = 0; w.physics.omega = 0; return 0; };
+    const an = a.ctx.createAnalyser(); an.fftSize = 2048; a.out.connect(an);
+    const buf = new Float32Array(2048);
+    const listen = async (ms) => { let peak = 0, sum = 0, n = 0; const t = performance.now(); while (performance.now() - t < ms) { an.getFloatTimeDomainData(buf); for (const v of buf) { peak = Math.max(peak, Math.abs(v)); sum += v * v; n++; } await new Promise((k) => setTimeout(k, 25)); } return { peak, rms: Math.sqrt(sum / n) }; };
+    await new Promise((k) => setTimeout(k, 700));
+    a.step = () => {};
+    const music = await listen(3000);
+    a.setMusic(false); await listen(400);
+    const silence = await listen(200);
+    a.sadTrombone(); const sad = await listen(1200);
+    return { music, silence, sad, voces: typeof a.speak + typeof a.voice, habla: speechSynthesis.speaking || speechSynthesis.pending };
+  });
+  console.log('  ' + JSON.stringify(r));
+  assert.ok(r.music.rms > 0.01, 'música inaudible');
+  assert.ok(r.silence.rms < 0.002, 'no se calla');
+  assert.ok(r.music.peak < 0.95 && r.sad.peak > 0.05 && r.sad.peak < 0.95);
+  assert.equal(r.voces, 'undefinedundefined');
+  assert.equal(r.habla, false);
+});
+
+await check('teclado: espacio para empezar, flechas para corregir', 'Desktop Chrome', async (p) => {
+  await p.goto(`${base}?debug`);
+  await p.keyboard.press('Space');
+  assert.equal(await screen(p), 'play');
+  await p.keyboard.down('ArrowLeft');
+  await p.waitForTimeout(650);
+  assert.ok((await p.evaluate(() => juanete.world.physics.theta)) < -0.05);
+  await p.keyboard.up('ArrowLeft');
+});
+
+await check('rendimiento con CPU de gama baja (x4 más lenta)', 'Pixel 7', async (p) => {
+  await p.goto(`${base}?debug`);
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await p.tap('#btn-start');
+  const r = await p.evaluate(() => {
+    // Coste de JS por frame: simulación + órdenes de dibujo (la rasterización depende de la GPU del móvil).
+    const f = juanete; let t = 0; const ts = [];
+    f.autopilot = (w) => { const e = w.physics.theta + w.physics.omega * 0.45; return Math.abs(e) < 0.05 ? 0 : e > 0 ? -1 : 1; };
+    for (let i = 0; i < 300; i++) { const a = performance.now(); f.world.step(f.autopilot(f.world)); f.world.step(f.autopilot(f.world)); f.render(1 / 60); ts.push(performance.now() - a); t++; }
+    ts.sort((a, b) => a - b); return { p50: ts[150], p95: ts[285] };
+  });
+  console.log(`  JS por frame: p50 ${r.p50.toFixed(1)} ms, p95 ${r.p95.toFixed(1)} ms`);
+  assert.ok(r.p50 < 12, 'demasiado lento');
+});
+
+await browser.close();
+await srv.close();
+if (errors.length) { console.log('Errores de consola:\n' + errors.join('\n')); failed++; }
+console.log(failed ? `\n${failed} con problemas` : '\nTodo bien');
+process.exit(failed ? 1 : 0);

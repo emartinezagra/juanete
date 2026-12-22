@@ -1,0 +1,25 @@
+{
+  "name": "juanete",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JUANETE: ¡No te me caigas! Juego web de equilibrio para móvil",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "node --test tests/*.test.ts",
+    "balance": "node tests/balance.ts",
+    "test:e2e": "npm run build && node tests/e2e.mjs",
+    "assets": "node scripts/make-assets.mjs",
+    "single": "node scripts/single-file.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/bowlby-one": "^5.3.1",
+    "@fontsource/comic-neue": "^5.3.1",
+    "@types/node": "^26.6.12",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
