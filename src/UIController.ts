@@ -33,11 +33,9 @@ export class UIController {
   private bubbleUntil = 0;
   private count = 0;
 
-  on(h: { start(): void; retry(): void; mute(): void; resume(): void; rank(): void; closeRank(): void; tab(world: boolean): void; name(v: string | null): void; player(v: string): void; share(): void }) {
+  on(h: { start(): void; retry(): void; mute(): void; resume(): void; rank(): void; closeRank(): void; name(v: string | null): void; player(v: string): void; share(): void }) {
     $('btn-rank').addEventListener('click', h.rank);
     $('btn-rank-close').addEventListener('click', h.closeRank);
-    $('tab-friends').addEventListener('click', () => h.tab(false));
-    $('tab-world').addEventListener('click', () => h.tab(true));
     $('btn-share').addEventListener('click', h.share);
     $('record-box').addEventListener('submit', (e) => { e.preventDefault(); const n = $<HTMLInputElement>('name'); n.blur(); h.name(n.value); });
     $('rank-me').addEventListener('submit', (e) => { e.preventDefault(); const n = $<HTMLInputElement>('player'); n.blur(); if (n.value.trim()) h.player(n.value); });
@@ -62,9 +60,7 @@ export class UIController {
   setShare(href: string) { $<HTMLAnchorElement>('btn-share').href = href; }
 
   /** Los nombres llegan de enlaces ajenos: siempre como texto, nunca como HTML. */
-  ranking(list: Entry[], o: { me: string; world: boolean; empty: string; note: string }) {
-    $('tab-friends').classList.toggle('on', !o.world);
-    $('tab-world').classList.toggle('on', o.world);
+  ranking(list: Entry[], o: { me: string; empty: string; note: string }) {
     $('rank-note').textContent = o.note;
     const el = $('rank-list');
     el.textContent = '';
@@ -103,7 +99,6 @@ export class UIController {
   get panelTop() { return $('over-actions').offsetTop; }
 
   worldRank(n: number) { const b = $('over-badge'); b.textContent += ` · ${n}.º mundial`; }
-  worldTab(on: boolean) { $('rank-tabs').hidden = !on; }
   setPrivateLink(on: boolean) { $('over-local').hidden = !on; }
 
   setBest(best: number) { $('best').textContent = best ? `Récord ${best} m` : ''; }

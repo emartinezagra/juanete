@@ -89,15 +89,14 @@ export class GameEngine {
       resume: () => this.resume(),
       mute: () => this.ui.setMuted(!this.audio.toggle()),
       share: () => this.online.shared(),
-      rank: () => { this.back = this.state === 'over' ? 'over' : 'start'; this.everyone = null; this.ui.worldTab(false); this.ui.screen('rank'); void this.showRanking(true); },
+      rank: () => { this.back = this.state === 'over' ? 'over' : 'start'; this.everyone = null; this.ui.screen('rank'); void this.showRanking(); },
       player: (v) => {
         this.score.setName(v);
         this.ui.setBest(this.score.best);
         this.everyone = null;
-        void this.showRanking(true);
+        void this.showRanking();
       },
       closeRank: () => this.ui.screen(this.back),
-      tab: (world) => void this.showRanking(world),
       name: (v) => {
         if (v !== null) this.score.setName(v, this.lastMeters);
         this.ui.setBest(this.score.best);
@@ -195,21 +194,19 @@ export class GameEngine {
     this.ui.setBest(this.score.best);
   }
 
-  /** all = todos los jugadores (servidor); si no, solo los de este móvil. */
-  private async showRanking(all: boolean) {
+  /** Todos los jugadores. Solo si no hay conexión se enseñan las marcas de este móvil, y se avisa. */
+  private async showRanking() {
     const me = this.score.name;
     const local = () => mergeRanking(this.score.friends(), !me && this.score.best ? [{ name: 'Tú', meters: this.score.best }] : []);
-    const opts = { me: me || 'Tú', world: all };
+    const opts = { me: me || 'Tú' };
     this.ui.setPlayer(me);
-    if (!all) { this.ui.ranking(local(), { ...opts, empty: 'Todavía no hay marcas. ¡A caerse!', note: 'Quienes han jugado en este móvil y los que te han retado.' }); return; }
     this.ui.ranking([], { ...opts, empty: 'Preguntando al traumatólogo...', note: '' });
     this.everyone ??= this.syncPlayer().then(() => this.online.top());
     const asked = this.everyone;
     const list = await asked;
     if (this.ui.current !== 'rank' || this.everyone !== asked) return;
-    this.ui.worldTab(list !== null);
     if (list) this.ui.ranking(list, { ...opts, empty: 'Nadie todavía. ¡Estrénalo tú!', note: me ? '' : 'Pon tu nombre para salir aquí.' });
-    else this.ui.ranking(local(), { me: me || 'Tú', world: false, empty: 'Todavía no hay marcas. ¡A caerse!', note: 'El ranking de todos no está disponible ahora. Estas son las marcas de este móvil.' });
+    else this.ui.ranking(local(), { ...opts, empty: 'Todavía no hay marcas. ¡A caerse!', note: 'El ranking de todos no está disponible ahora. Estas son las marcas de este móvil.' });
   }
 
   private newWorld() { return new World((Math.random() * 2 ** 32) >>> 0); }

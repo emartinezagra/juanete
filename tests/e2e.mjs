@@ -224,7 +224,6 @@ await check('con nombre: «X te reta a Juanete», ranking del grupo y ranking de
   for (const id of ['#btn-share', '#btn-retry']) { const b = await p.locator(id).boundingBox(); assert.ok(b.y + b.height <= p.viewportSize().height, id); }
   await p.tap('#btn-rank');
   assert.deepEqual(await p.locator('#rank-list li span').allTextContents(), ['Gabino', 'Ada Díaz']);
-  assert.equal(await p.isVisible('#rank-tabs'), false, 'sin servidor no hay pestañas');
   await p.screenshot({ path: 'tests/shots/ranking.png' });
   await p.tap('#btn-rank-close');
   assert.equal(await screen(p), 'over');
@@ -269,6 +268,7 @@ await check('ranking común entre móviles: salen todos, se recuerda la marca y 
   const b = await phone();
   await b.tap('#btn-rank');
   assert.deepEqual(await names(b), ['Gabino'], 'otro móvil ve a Gabino');
+  for (const t of ['Todos', 'Este móvil']) assert.equal(await b.getByText(t, { exact: true }).count(), 0);
   await b.fill('#player', 'Ana'); await b.tap('#rank-me button');
   await b.tap('#btn-rank-close');
   await b.tap('#btn-start'); await b.waitForTimeout(700); await b.keyboard.down('ArrowRight');
