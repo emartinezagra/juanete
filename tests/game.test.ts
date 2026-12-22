@@ -4,6 +4,7 @@ import { CarriedItem, ITEMS, type ItemKind } from '../src/CarriedItems.ts';
 import { ChallengeManager } from '../src/ChallengeManager.ts';
 import { DifficultyManager } from '../src/DifficultyManager.ts';
 import { HazardManager, type HazardKind } from '../src/HazardManager.ts';
+import { CHORDS, freq, SONG } from '../src/MusicPlayer.ts';
 import { OBSTACLES, type ObstacleKind } from '../src/ObstacleManager.ts';
 import { PHYS, PhysicsController } from '../src/PhysicsController.ts';
 import { ScoreManager } from '../src/ScoreManager.ts';
@@ -246,4 +247,21 @@ test('el enlace va solo en su línea y con dominio público para que WhatsApp lo
     assert.equal(c.privateLink, false);
     assert.equal(line(c), 'https://juanete.es/?challenge=33', h);
   }
+});
+
+test('la partitura cuadra: 8 corcheas por compás, notas válidas y tiempos fuertes dentro del acorde', () => {
+  let strong = 0; let inside = 0;
+  for (const [i, b] of SONG.entries()) {
+    const tones = new Set(CHORDS[b.chord].map((n) => n.slice(0, -1)));
+    for (const [, line] of b.parts) {
+      const steps = line.split(' ');
+      assert.equal(steps.length, 8, `compás ${i}: ${line}`);
+      steps.forEach((q, s) => {
+        if (q === '.' || q === '-') return;
+        for (const n of q.split('/')) assert.ok(freq(n.replace('~', '')) > 100 && freq(n.replace('~', '')) < 1500, n);
+        if (s % 4 === 0) { strong++; if (tones.has(q.split('/')[0].replace('~', '').slice(0, -1))) inside++; }
+      });
+    }
+  }
+  assert.ok(inside / strong > 0.8, `${inside}/${strong}`);
 });

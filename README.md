@@ -32,7 +32,7 @@ también las pruebas en local compartirán ya el enlace público.
 
 ## Música
 
-La marcha de circo es original y se sintetiza en directo (`src/MusicPlayer.ts`). Para usar una pista propia, guárdala como
+La polca de circo es original y se sintetiza en directo (`src/MusicPlayer.ts`). Para usar una pista propia, guárdala como
 `public/musica.mp3` y vuelve a compilar: la sustituye y suena en bucle.
 
 ## Pruebas
