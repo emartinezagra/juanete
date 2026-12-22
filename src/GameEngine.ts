@@ -73,7 +73,9 @@ export class GameEngine {
     this.score.friends(this.challenge.group);
     this.ctx = this.ui.canvas.getContext('2d', { alpha: false })!;
     this.input = new InputController(this.ui.touch);
-    this.input.onChange = (d) => { this.ui.pressed(d); if (d) this.audio.unlock(); };
+    this.input.onChange = (d) => { this.ui.pressed(d); if (d) void this.audio.unlock(); };
+    // iOS solo da permiso de audio al levantar el dedo; se intenta en cada toque por si algo lo cortó.
+    for (const t of ['touchend', 'pointerup', 'click', 'keydown']) window.addEventListener(t, () => { if (this.audio.used) void this.audio.unlock(); }, { capture: true, passive: true });
     this.input.onAction = () => this.action();
     this.world = this.newWorld();
     this.ui.setChallenge(this.challenge.target, this.challenge.from, this.challenge.holder);
@@ -110,8 +112,7 @@ export class GameEngine {
   start() {
     if (this.state === 'playing' || this.state === 'falling') return;
     this.online.start();
-    this.audio.unlock();
-    this.audio.start();
+    void this.audio.unlock().then(() => this.audio.start());
     this.audio.setMusic(true);
     this.input.reset();
     this.world = this.newWorld();

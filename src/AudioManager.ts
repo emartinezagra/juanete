@@ -3,6 +3,17 @@ import type { KeyValue } from './ScoreManager.ts';
 
 const KEY = 'juanete.sonido';
 
+/** Medio segundo de silencio en WAV (8 bits, 8 kHz). */
+function silentWav() {
+  const n = 4000;
+  const b = new Uint8Array(44 + n).fill(128, 44);
+  const v = new DataView(b.buffer);
+  const str = (at: number, t: string) => { for (let i = 0; i < t.length; i++) b[at + i] = t.charCodeAt(i); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+
 /** Todo el sonido se sintetiza: cero descargas. El contexto nace en el primer toque (iOS/Chrome lo exigen). */
 export class AudioManager {
   enabled: boolean;
@@ -10,6 +21,8 @@ export class AudioManager {
   private out!: GainNode;
   private noiseBuf!: AudioBuffer;
   private music: MusicPlayer | null = null;
+  private mark: { real: number; audio: number } | null = null;
+  private silent: HTMLAudioElement | null = null;
   private wantMusic = false;
   private wob: { o: OscillatorNode; g: GainNode } | null = null;
   private store: KeyValue | null;
@@ -21,40 +34,98 @@ export class AudioManager {
     this.enabled = v !== 'off';
   }
 
-  /** Llamar siempre desde un gesto del usuario. */
-  unlock() {
+  /** ¿Ya se ha empezado a jugar? Antes de eso no se toca el audio del móvil. */
+  get used() { return this.ctx !== null; }
+
+  /** Llamar siempre desde un gesto del usuario. Se resuelve cuando ya puede sonar. */
+  async unlock(): Promise<void> {
     if (!this.enabled) return;
     try {
-      if (!this.ctx) {
-        const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!AC) return;
-        const c = (this.ctx = new AC());
-        this.out = c.createGain();
-        this.out.gain.value = 0.55;
-        const comp = c.createDynamicsCompressor();
-        this.out.connect(comp);
-        comp.connect(c.destination);
-        this.noiseBuf = c.createBuffer(1, c.sampleRate * 0.6, c.sampleRate);
-        const d = this.noiseBuf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        this.music = new MusicPlayer(c, this.out, this.noiseBuf);
-        if (this.wantMusic) this.music.play();
+      this.ignoreSilentSwitch(true);
+      if (this.ctx && this.isFrozen()) this.discard();
+      if (!this.ctx) this.build();
+      const c = this.ctx as AudioContext | null;
+      if (!c) return;
+      if (c.state !== 'running') {
+        // Safari antiguo solo se despierta si algo suena dentro del propio gesto.
+        const s = c.createBufferSource();
+        s.buffer = c.createBuffer(1, 1, 22050);
+        s.connect(c.destination);
+        s.start(0);
+        await c.resume(); // «suspended», o «interrupted» tras una llamada o al volver de WhatsApp
+        this.mark = null;
       }
-      // iOS deja el contexto en «interrupted» tras una llamada o al volver de WhatsApp.
-      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
-    } catch { this.ctx = null; }
+    } catch { /* se reintenta en el siguiente toque */ }
+  }
+
+  private build() {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const c = (this.ctx = new AC());
+    this.out = c.createGain();
+    this.out.gain.value = 0.55;
+    const comp = c.createDynamicsCompressor();
+    this.out.connect(comp);
+    comp.connect(c.destination);
+    this.noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.6), c.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.music = new MusicPlayer(c, this.out, this.noiseBuf);
+    if (this.wantMusic) this.music.play();
+  }
+
+  /** Fallo conocido de iOS: dice «running» pero su reloj no avanza. Solo se arregla creando otro contexto. */
+  private isFrozen() {
+    const c = this.ctx!;
+    if (c.state !== 'running') { this.mark = null; return false; }
+    const now = performance.now();
+    if (!this.mark) { this.mark = { real: now, audio: c.currentTime }; return false; }
+    if (now - this.mark.real < 1000) return false;
+    const frozen = c.currentTime === this.mark.audio;
+    this.mark = { real: now, audio: c.currentTime };
+    return frozen;
+  }
+
+  private discard() {
+    this.music?.stop();
+    void this.ctx?.close().catch(() => {});
+    this.ctx = null;
+    this.music = null;
+    this.wob = null;
+    this.mark = null;
+  }
+
+  /**
+   * En iPhone, el interruptor de silencio apaga el audio web. Declarándolo «playback» suena como un vídeo;
+   * para callarlo está el botón del juego. En iOS sin esa función se consigue con un <audio> mudo en bucle.
+   */
+  private ignoreSilentSwitch(on: boolean) {
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session) { session.type = on ? 'playback' : 'auto'; return; }
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!ios) return;
+    if (on) {
+      if (!this.silent) {
+        this.silent = document.createElement('audio');
+        this.silent.setAttribute('playsinline', '');
+        this.silent.loop = true;
+        this.silent.src = silentWav();
+      }
+      if (this.silent.paused) void this.silent.play().catch(() => {});
+    } else this.silent?.pause();
   }
 
   toggle() {
     this.enabled = !this.enabled;
     try { this.store?.setItem(KEY, this.enabled ? 'on' : 'off'); } catch { /* da igual */ }
-    if (this.enabled) this.unlock();
+    if (this.enabled) void this.unlock();
     else this.suspend();
     return this.enabled;
   }
 
   suspend() {
     this.wobble(0);
+    this.ignoreSilentSwitch(false);
     if (this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {});
   }
 

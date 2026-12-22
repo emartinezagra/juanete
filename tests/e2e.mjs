@@ -279,6 +279,30 @@ await check('la barra llega a 25 m, cambia de escenario y los metros se suman', 
   await p.screenshot({ path: 'tests/shots/suma.png' });
 });
 
+await check('iPhone: suena con el interruptor de silencio, tras una interrupción y si el audio se congela', 'iPhone 13', async (p) => {
+  // iOS moderno: navigator.audioSession
+  await p.addInitScript(() => { if (!location.search.includes('viejo')) Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } }); else Object.defineProperty(navigator, 'audioSession', { value: undefined }); });
+  await p.goto(`${base}?debug`);
+  await p.tap('#btn-start'); await p.waitForTimeout(400);
+  assert.equal(await p.evaluate(() => navigator.audioSession.type), 'playback');
+  assert.equal(await p.evaluate(() => juanete.audio.ctx.state), 'running');
+  const t = await touch(p);
+  await p.evaluate(() => { juanete.autopilot = () => { juanete.world.physics.theta = 0; juanete.world.physics.omega = 0; return 0; }; return juanete.audio.ctx.suspend(); });
+  await t.down(-1); await t.up(); await p.waitForTimeout(250);
+  assert.equal(await p.evaluate(() => juanete.audio.ctx.state), 'running', 'se recupera con un toque de juego');
+  // Contexto congelado: dice running pero el reloj no avanza
+  await p.evaluate(() => { const c = juanete.audio.ctx; window.roto = c; const at = c.currentTime; Object.defineProperty(c, 'currentTime', { get: () => at }); juanete.audio.mark = null; });
+  await t.down(-1); await t.up(); await p.waitForTimeout(1200); await t.down(1); await t.up(); await p.waitForTimeout(400);
+  assert.ok(await p.evaluate(() => juanete.audio.ctx !== window.roto && juanete.audio.ctx.state === 'running' && juanete.audio.music.playing), 'se crea otro contexto con música');
+  await p.tap('#btn-mute');
+  assert.equal(await p.evaluate(() => navigator.audioSession.type), 'auto', 'al silenciar, el móvil vuelve a lo suyo');
+  // iOS antiguo: <audio> mudo en bucle
+  await p.evaluate(() => localStorage.clear());
+  await p.goto(`${base}?debug&viejo`);
+  await p.tap('#btn-start'); await p.waitForTimeout(500);
+  assert.deepEqual(await p.evaluate(() => [juanete.audio.silent.paused, juanete.audio.silent.loop, juanete.audio.silent.error]), [false, true, null]);
+});
+
 await check('teclado: espacio para empezar, flechas para corregir', 'Desktop Chrome', async (p) => {
   await p.goto(`${base}?debug`);
   await p.keyboard.press('Space');
