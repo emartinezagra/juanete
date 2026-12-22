@@ -5,6 +5,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 const env = (...names) => names.map((n) => process.env[n]).find(Boolean) ?? '';
 const ORIGINS = ['https://emartinezagra.github.io'];
 const RANKING = 'juanete:ranking';
+const NAMES = 'juanete:nombres';
 const TOTALS = 'juanete:totales';
 
 async function redis(...commands) {
@@ -42,11 +43,21 @@ async function count(what) {
   await redis(...what.flatMap((w) => [['HINCRBY', TOTALS, w, 1], ['HINCRBY', d, w, 1]]), ['EXPIRE', d, 60 * 60 * 24 * 90]);
 }
 
-async function top(n = 50) {
-  const [flat] = await redis(['ZRANGE', RANKING, 0, n - 1, 'REV', 'WITHSCORES']);
+async function top(n = 100) {
+  const [flat, names] = await redis(['ZRANGE', RANKING, 0, n - 1, 'REV', 'WITHSCORES'], ['HGETALL', NAMES]);
+  const shown = new Map();
+  for (let i = 0; i < (names?.length ?? 0); i += 2) shown.set(names[i], names[i + 1]);
   const out = [];
-  for (let i = 0; i < flat.length; i += 2) out.push({ name: flat[i], meters: Number(flat[i + 1]) });
+  for (let i = 0; i < flat.length; i += 2) out.push({ name: shown.get(flat[i]) ?? flat[i], meters: Number(flat[i + 1]) });
   return out;
+}
+
+/** «gabino» y «Gabino» son la misma persona, juegue desde donde juegue. */
+const keyOf = (name) => name.toLocaleLowerCase('es');
+async function save(name, meters) {
+  const k = keyOf(name);
+  const [, , rank, best] = await redis(['ZADD', RANKING, 'GT', meters, k], ['HSET', NAMES, k, name], ['ZREVRANK', RANKING, k], ['ZSCORE', RANKING, k]);
+  return { rank: rank + 1, meters: Number(best) };
 }
 
 export async function OPTIONS(req) { return new Response(null, { status: 204, headers: headers(req) }); }
@@ -76,8 +87,13 @@ export async function POST(req) {
         const [started] = await redis(['GETDEL', `juanete:partida:${b.id}`]);
         const secs = (Date.now() - Number(started)) / 1000;
         if (!started || m > secs * 3.5 + 5) return json(req, { error: 'marca no válida' }, 422);
-        const [, rank] = await redis(['ZADD', RANKING, 'GT', m, name], ['ZREVRANK', RANKING, name]);
-        return json(req, { rank: rank + 1 });
+        return json(req, await save(name, m));
+      }
+      case 'recuperar': {
+        // Récords hechos sin conexión o antes de existir el ranking. No hay partida que los avale: por eso el tope.
+        const name = cleanName(b.name);
+        if (!name || !Number.isInteger(b.meters) || b.meters < 1 || b.meters > 300) return json(req, { error: 'datos' }, 400);
+        return json(req, await save(name, b.meters));
       }
       default: return json(req, { error: 'acción' }, 400);
     }
@@ -88,6 +104,11 @@ export async function GET(req) {
   try {
     const q = new URL(req.url, 'http://x').searchParams;
     if (q.has('panel')) return allowed(q.get('panel')) ? await panel(req, q.get('panel')) : new Response('Clave incorrecta', { status: 403, headers: headers(req, 'text/plain; charset=utf-8') });
+    if (q.has('jugador')) {
+      const k = keyOf(cleanName(q.get('jugador')));
+      const [m, r] = await redis(['ZSCORE', RANKING, k], ['ZREVRANK', RANKING, k]);
+      return json(req, { meters: Number(m ?? 0), rank: r === null ? null : r + 1 });
+    }
     return json(req, { top: await top() });
   } catch (e) { return fail(req, e); }
 }
@@ -107,7 +128,8 @@ function allowed(key) {
 async function panelAction(req) {
   const f = await req.formData();
   if (!allowed(f.get('panel'))) return new Response('Clave incorrecta', { status: 403 });
-  if (f.get('borrar')) await redis(['ZREM', RANKING, String(f.get('borrar'))]);
+  const k = keyOf(String(f.get('borrar') ?? ''));
+  if (k) await redis(['ZREM', RANKING, k], ['HDEL', NAMES, k]);
   return panel(req, f.get('panel'));
 }
 

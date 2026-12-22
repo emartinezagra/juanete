@@ -56,7 +56,7 @@ export class GameEngine {
   private online: OnlineManager;
   private lastMeters = 0;
   private back: 'start' | 'over' = 'start';
-  private world50: Promise<Entry[] | null> | null = null;
+  private everyone: Promise<Entry[] | null> | null = null;
   /** Frase que espera a que se vaya el cartel, para no taparse. */
   private pendingTalk = '';
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,6 +71,7 @@ export class GameEngine {
     this.online = new OnlineManager(!this.challenge.privateLink && location.protocol === 'https:' && !new URLSearchParams(location.search).has('debug'));
     this.online.visit(this.challenge.target !== null);
     this.score.friends(this.challenge.group);
+    void this.syncPlayer();
     this.ctx = this.ui.canvas.getContext('2d', { alpha: false })!;
     this.input = new InputController(this.ui.touch);
     this.input.onChange = (d) => { this.ui.pressed(d); if (d) void this.audio.unlock(); };
@@ -88,11 +89,18 @@ export class GameEngine {
       resume: () => this.resume(),
       mute: () => this.ui.setMuted(!this.audio.toggle()),
       share: () => this.online.shared(),
-      rank: () => { this.back = this.state === 'over' ? 'over' : 'start'; this.world50 = null; this.ui.worldTab(false); void this.showRanking(false); this.ui.screen('rank'); },
+      rank: () => { this.back = this.state === 'over' ? 'over' : 'start'; this.everyone = null; this.ui.worldTab(false); this.ui.screen('rank'); void this.showRanking(true); },
+      player: (v) => {
+        this.score.setName(v);
+        this.ui.setBest(this.score.best);
+        this.everyone = null;
+        void this.showRanking(true);
+      },
       closeRank: () => this.ui.screen(this.back),
       tab: (world) => void this.showRanking(world),
       name: (v) => {
-        if (v !== null) this.score.name = v;
+        if (v !== null) this.score.setName(v, this.lastMeters);
+        this.ui.setBest(this.score.best);
         this.showResult(v !== null);
       },
     });
@@ -174,23 +182,34 @@ export class GameEngine {
     if (this.state !== 'over' || !name) return; // sin nombre no se publica nada
     const run = this.world;
     const rank = await this.online.score(name, this.lastMeters);
+    if (!rank) void this.syncPlayer(); // sin conexión al empezar: se reintenta por la otra vía
     if (rank && this.world === run && this.state === 'over') this.ui.worldRank(rank);
   }
 
-  private async showRanking(world: boolean) {
+  /** Pone al día la marca del jugador actual con la de sus otros móviles. */
+  private async syncPlayer() {
+    const { name, best } = this.score;
+    const merged = await this.online.sync(name, best);
+    if (this.score.name !== name) return;
+    this.score.adopt(merged);
+    this.ui.setBest(this.score.best);
+  }
+
+  /** all = todos los jugadores (servidor); si no, solo los de este móvil. */
+  private async showRanking(all: boolean) {
     const me = this.score.name;
-    this.world50 ??= this.online.top();
-    if (!world) {
-      // La pestaña mundial solo aparece si el servidor contesta.
-      void this.world50.then((l) => this.ui.worldTab(l !== null));
-      const own = this.score.best ? [{ name: me || 'Tú', meters: this.score.best }] : [];
-      this.ui.ranking(mergeRanking(this.score.friends(), own), { me: me || 'Tú', world, empty: 'Todavía no hay marcas. ¡A caerse!', note: 'Reta a tus amigos por WhatsApp: sus marcas se suman aquí cuando te devuelven el reto.' });
-      return;
-    }
-    this.ui.ranking([], { me, world, empty: 'Preguntando al traumatólogo...', note: '' });
-    const list = await this.world50;
-    if (this.ui.current !== 'rank') return;
-    this.ui.ranking(list ?? [], { me, world, empty: list ? 'Nadie todavía. ¡Estrénalo tú!' : 'Ahora mismo no se puede consultar.', note: me ? '' : 'Pon tu nombre al terminar una partida para salir aquí.' });
+    const local = () => mergeRanking(this.score.friends(), !me && this.score.best ? [{ name: 'Tú', meters: this.score.best }] : []);
+    const opts = { me: me || 'Tú', world: all };
+    this.ui.setPlayer(me);
+    if (!all) { this.ui.ranking(local(), { ...opts, empty: 'Todavía no hay marcas. ¡A caerse!', note: 'Quienes han jugado en este móvil y los que te han retado.' }); return; }
+    this.ui.ranking([], { ...opts, empty: 'Preguntando al traumatólogo...', note: '' });
+    this.everyone ??= this.syncPlayer().then(() => this.online.top());
+    const asked = this.everyone;
+    const list = await asked;
+    if (this.ui.current !== 'rank' || this.everyone !== asked) return;
+    this.ui.worldTab(list !== null);
+    if (list) this.ui.ranking(list, { ...opts, empty: 'Nadie todavía. ¡Estrénalo tú!', note: me ? '' : 'Pon tu nombre para salir aquí.' });
+    else this.ui.ranking(local(), { me: me || 'Tú', world: false, empty: 'Todavía no hay marcas. ¡A caerse!', note: 'El ranking de todos no está disponible ahora. Estas son las marcas de este móvil.' });
   }
 
   private newWorld() { return new World((Math.random() * 2 ** 32) >>> 0); }

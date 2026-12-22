@@ -1,30 +1,14 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import { fakeRedis } from './fake-redis.ts';
 import { cleanName } from '../src/ChallengeManager.ts';
 // @ts-expect-error la función de Vercel es JavaScript sin tipos
 import * as api from '../api/juego.js';
 
-/** Redis de mentira con las órdenes que usa la función. */
 let db: Map<string, any>;
-const run = (c: string[]): unknown => {
-  const [op, k, ...a] = c;
-  const h = () => { if (!db.has(k)) db.set(k, new Map()); return db.get(k) as Map<string, any>; };
-  switch (op) {
-    case 'INCR': db.set(k, (db.get(k) ?? 0) + 1); return db.get(k);
-    case 'EXPIRE': return 1;
-    case 'SET': db.set(k, a[0]); return 'OK';
-    case 'GETDEL': { const v = db.get(k) ?? null; db.delete(k); return v; }
-    case 'HINCRBY': h().set(a[0], Number(h().get(a[0]) ?? 0) + Number(a[1])); return h().get(a[0]);
-    case 'HGETALL': return [...(db.get(k) ?? new Map())].flat().map(String);
-    case 'ZADD': assert.equal(a[0], 'GT'); h().set(a[2], Math.max(h().get(a[2]) ?? 0, Number(a[1]))); return 1;
-    case 'ZREM': return h().delete(a[0]) ? 1 : 0;
-    case 'ZREVRANK': return [...h()].sort((x, y) => y[1] - x[1]).findIndex(([n]) => n === a[0]);
-    case 'ZRANGE': return [...h()].sort((x, y) => y[1] - x[1]).slice(Number(a[0]), Number(a[1]) + 1).flatMap(([n, v]) => [n, String(v)]);
-  }
-  throw new Error(`orden sin simular: ${op}`);
-};
+let run: (c: string[]) => unknown;
 beforeEach(() => {
-  db = new Map();
+  ({ db, run } = fakeRedis());
   Object.assign(process.env, { KV_REST_API_URL: 'https://redis.test', KV_REST_API_TOKEN: 't', CLAVE_PANEL: 'gabino-2026' });
   globalThis.fetch = (async (_u: string, o: RequestInit) => new Response(JSON.stringify(JSON.parse(String(o.body)).map((c: string[]) => ({ result: run(c) }))))) as typeof fetch;
 });
@@ -62,7 +46,7 @@ test('límites, CORS, errores claros sin base de datos y borrado desde el panel'
   const ok = await post({ a: 'visita' });
   assert.equal(ok.headers.get('access-control-allow-origin'), 'https://emartinezagra.github.io');
   assert.ok(![...db.keys()].some((k) => k.includes('9.9.9.9')), 'no se guarda la IP');
-  run(['ZADD', 'juanete:ranking', 'GT', '9', 'Feo']);
+  run(['ZADD', 'juanete:ranking', 'GT', '9', 'feo']);
   const f = new URLSearchParams({ panel: 'gabino-2026', borrar: 'Feo' });
   await api.POST(new Request('https://j.app/api/juego', { method: 'POST', body: f }));
   assert.equal(db.get('juanete:ranking').size, 0);
@@ -74,4 +58,14 @@ test('límites, CORS, errores claros sin base de datos y borrado desde el panel'
 
 test('el servidor limpia los nombres igual que el juego', () => {
   for (const n of ['  Ana  ', '<img src=x>', 'María José de la O', 'a_b.c', '😀Pepe', 'ñandú-7']) assert.equal(api.cleanName(n), cleanName(n));
+});
+
+test('mismo nombre desde dos móviles: una sola fila, con la mejor marca, y se puede recuperar', async () => {
+  await post({ a: 'recuperar', name: 'Gabino', meters: 90 });
+  await post({ a: 'recuperar', name: 'gabino', meters: 60 });
+  await post({ a: 'recuperar', name: 'Ana', meters: 75 });
+  assert.deepEqual((await (await get()).json()).top.map((e: any) => e.meters), [90, 75]);
+  assert.deepEqual(await (await get('?jugador=GABINO')).json(), { meters: 90, rank: 1 });
+  assert.deepEqual(await (await get('?jugador=Nadie')).json(), { meters: 0, rank: null });
+  assert.equal((await post({ a: 'recuperar', name: 'Listo', meters: 9999 })).status, 400);
 });

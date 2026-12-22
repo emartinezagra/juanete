@@ -38,8 +38,8 @@ export class ChallengeManager {
   readonly from: string;
   readonly group: Entry[];
   private base: string;
-  /** Mejor marca propia desde que se abrió este enlace. */
-  private mine = 0;
+  /** Mejores marcas hechas en este móvil desde que se abrió este enlace. */
+  private mine: Entry[] = [];
 
   /** true si el enlace apunta a este ordenador o a la red de casa: WhatsApp no lo hace pulsable. */
   readonly privateLink: boolean;
@@ -75,11 +75,10 @@ export class ChallengeManager {
   /** De quién es la marca a batir, si se sabe. */
   get holder(): string { return this.group.find((e) => e.meters === this.target)?.name ?? (this.group.length ? '' : this.from); }
 
-  /** El grupo más tu mejor marca de esta tanda. */
+  /** El grupo más las marcas de esta tanda. */
   ranking(name: string, meters: number): Entry[] {
-    this.mine = Math.max(this.mine, meters);
-    const own = name && this.mine ? [{ name, meters: this.mine }] : [];
-    return mergeRanking(this.group, own).slice(0, MAX_NAMES);
+    if (name && meters) this.mine = mergeRanking(this.mine, [{ name, meters }]);
+    return mergeRanking(this.group, this.mine).slice(0, MAX_NAMES);
   }
 
   outcome(meters: number): Outcome {

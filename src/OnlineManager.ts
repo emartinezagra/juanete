@@ -45,6 +45,21 @@ export class OnlineManager {
     return typeof r?.rank === 'number' ? r.rank : null;
   }
 
+  /**
+   * Iguala la marca de un jugador entre este móvil y el servidor: baja la que hizo en otro móvil o sube la que se
+   * quedó aquí sin enviar. Devuelve la mejor.
+   */
+  async sync(name: string, best: number): Promise<number> {
+    if (!this.enabled || !name) return best;
+    try {
+      const r = await fetch(`${this.url}?jugador=${encodeURIComponent(name)}`);
+      if (!r.ok) return best;
+      const meters = Number((await r.json()).meters) || 0;
+      if (best > meters) await this.send({ a: 'recuperar', name, meters: Math.min(best, 300) });
+      return Math.max(best, meters);
+    } catch { return best; }
+  }
+
   async top(): Promise<Entry[] | null> {
     if (!this.enabled) return null;
     try {

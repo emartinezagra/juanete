@@ -333,3 +333,22 @@ test('ranking del grupo: se acumula por la cadena, con la mejor marca de cada un
   for (let i = 0; i < 30; i++) u = new ChallengeManager(u).url(i + 1, `Persona ${i}`);
   assert.ok(new ChallengeManager(u).group.length <= 8 && u.length < 400, 'el enlace no crece sin fin');
 });
+
+test('varios jugadores en el mismo móvil: cada uno con su récord', () => {
+  const m = new Map<string, string>([['juanete.record', '40'], ['juanete.nombre', 'Gabino']]); // datos de la versión anterior
+  const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  const s = new ScoreManager(store);
+  assert.equal(s.best, 40, 'conserva el récord antiguo');
+  s.setName('Ana');
+  assert.equal(s.best, 0);
+  assert.equal(s.submit(30).isRecord, true);
+  s.setName('GABINO');
+  assert.equal(s.best, 40);
+  // Gabino presta el móvil: Eva bate la marca y firma ella
+  assert.equal(s.submit(70).isRecord, true);
+  s.setName('Eva', 70);
+  assert.deepEqual(new ScoreManager(store).friends(), [{ name: 'Eva', meters: 70 }, { name: 'GABINO', meters: 40 }, { name: 'Ana', meters: 30 }]);
+  const n = new ScoreManager(new Map() as never);
+  n.submit(12); n.setName('Leo', 12);
+  assert.equal(n.best, 12, 'la marca sin nombre pasa a quien firma');
+});

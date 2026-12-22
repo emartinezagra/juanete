@@ -33,13 +33,14 @@ export class UIController {
   private bubbleUntil = 0;
   private count = 0;
 
-  on(h: { start(): void; retry(): void; mute(): void; resume(): void; rank(): void; closeRank(): void; tab(world: boolean): void; name(v: string | null): void; share(): void }) {
+  on(h: { start(): void; retry(): void; mute(): void; resume(): void; rank(): void; closeRank(): void; tab(world: boolean): void; name(v: string | null): void; player(v: string): void; share(): void }) {
     $('btn-rank').addEventListener('click', h.rank);
     $('btn-rank-close').addEventListener('click', h.closeRank);
     $('tab-friends').addEventListener('click', () => h.tab(false));
     $('tab-world').addEventListener('click', () => h.tab(true));
     $('btn-share').addEventListener('click', h.share);
     $('record-box').addEventListener('submit', (e) => { e.preventDefault(); const n = $<HTMLInputElement>('name'); n.blur(); h.name(n.value); });
+    $('rank-me').addEventListener('submit', (e) => { e.preventDefault(); const n = $<HTMLInputElement>('player'); n.blur(); if (n.value.trim()) h.player(n.value); });
     $('btn-name-skip').addEventListener('click', () => h.name(null));
     $('btn-start').addEventListener('click', h.start);
     $('btn-retry').addEventListener('click', h.retry);
@@ -48,6 +49,7 @@ export class UIController {
   }
 
   get current() { return this.app.dataset.screen as Screen; }
+  setPlayer(name: string) { $<HTMLInputElement>('player').value = name; }
   /** Caja que sale solo al batir tu récord, antes de la pantalla final. */
   askName(current: string, meters: number) {
     $<HTMLInputElement>('name').value = current;

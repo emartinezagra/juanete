@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';
 import { preview } from 'vite';
+import * as api from '../api/juego.js';
+import { fakeRedis } from './fake-redis.ts';
 
 const PORT = 4196;
 const srv = await preview({ preview: { port: PORT }, logLevel: 'error' });
@@ -102,7 +104,7 @@ await check('caída, resultado, récord persistente y reintento', 'iPhone SE', a
   assert.equal(Number(best ?? 0), m);
   await p.tap('#btn-retry');
   assert.equal(await screen(p), 'play');
-  await p.evaluate(() => localStorage.setItem('juanete.record', '88'));
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('juanete.record', '88'); });
   await p.reload();
   await p.tap('#btn-start');
   assert.equal(await p.textContent('#best'), 'Récord 88 m');
@@ -222,36 +224,70 @@ await check('con nombre: «X te reta a Juanete», ranking del grupo y ranking de
   for (const id of ['#btn-share', '#btn-retry']) { const b = await p.locator(id).boundingBox(); assert.ok(b.y + b.height <= p.viewportSize().height, id); }
   await p.tap('#btn-rank');
   assert.deepEqual(await p.locator('#rank-list li span').allTextContents(), ['Gabino', 'Ada Díaz']);
-  assert.equal(await p.isVisible('#rank-tabs'), false, 'sin servidor no se ofrece el mundial');
+  assert.equal(await p.isVisible('#rank-tabs'), false, 'sin servidor no hay pestañas');
   await p.screenshot({ path: 'tests/shots/ranking.png' });
   await p.tap('#btn-rank-close');
   assert.equal(await screen(p), 'over');
 });
 
-await check('con servidor: cuenta la visita, envía la marca y enseña el ranking mundial', 'Pixel 7', async (p, ctx) => {
-  const calls = [];
-  // Un dominio público simulado que sirve la compilación local.
-  await ctx.route('https://juanete.test/**', async (route) => {
-    const u = new URL(route.request().url());
-    if (u.pathname === '/api/juego') {
-      if (route.request().method() === 'GET') return route.fulfill({ json: { top: [{ name: '<b>Ana</b>', meters: 150 }, { name: 'Gabino', meters: 3 }] } });
-      const b = route.request().postDataJSON(); calls.push(b);
-      return route.fulfill({ json: b.a === 'empezar' ? { id: 'x1' } : b.a === 'puntos' ? { rank: 2 } : { ok: true } });
-    }
-    const r = await fetch(base.slice(0, -1) + u.pathname); return route.fulfill({ status: r.status, headers: { 'content-type': r.headers.get('content-type') }, body: Buffer.from(await r.arrayBuffer()) });
-  });
-  await p.addInitScript(() => localStorage.setItem('juanete.nombre', 'Gabino'));
-  await p.goto('https://juanete.test/?challenge=9');
-  await p.tap('#btn-start'); await p.waitForTimeout(300);
-  await p.keyboard.down('ArrowRight'); await p.waitForTimeout(100);
-  await over(p, 'Gabino'); await p.waitForTimeout(900);
-  assert.deepEqual(calls.map((c) => c.a).slice(0, 2), ['visita', 'empezar']);
-  assert.deepEqual([calls[0].nuevo, calls[0].reto], [true, true]);
-  const m = Number(await p.textContent('#over-m'));
-  if (m > 0) { const s = calls.find((c) => c.a === 'puntos'); assert.deepEqual([s.name, s.id, s.meters], ['Gabino', 'x1', m]); assert.match(await p.textContent('#over-badge'), /2\.º mundial/); }
-  await p.tap('#btn-rank'); await p.tap('#tab-world'); await p.waitForTimeout(300);
-  assert.deepEqual(await p.locator('#rank-list li span').allTextContents(), ['<b>Ana</b>', 'Gabino']);
-  assert.equal(await p.locator('#rank-list li.me').count(), 1);
+await check('ranking común entre móviles: salen todos, se recuerda la marca y se suben las partidas antiguas', 'Pixel 7', async (_p) => {
+  // La función real de Vercel contra un Redis de mentira, servida bajo un dominio público simulado.
+  const { run } = fakeRedis();
+  Object.assign(process.env, { KV_REST_API_URL: 'https://redis.test', KV_REST_API_TOKEN: 't', CLAVE_PANEL: 'clave-larga' });
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).startsWith('https://redis.test') ? new Response(JSON.stringify(JSON.parse(o.body).map((c) => ({ result: run(c) })))) : real(u, o));
+  let down = true; // empieza sin base de datos, como estaba en producción
+  const phone = async (store = {}) => {
+    const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+    await ctx.route('https://juanete.test/**', async (route) => {
+      const q = route.request(); const u = new URL(q.url());
+      if (u.pathname === '/api/juego') {
+        if (down) return route.fulfill({ status: 503, json: { error: 'x' } });
+        const r = await api[q.method()](new Request(q.url(), { method: q.method(), headers: { 'content-type': 'application/json' }, body: q.method() === 'POST' ? q.postData() : undefined }));
+        return route.fulfill({ status: r.status, body: await r.text(), headers: { 'content-type': 'application/json' } });
+      }
+      const r = await real(base.slice(0, -1) + u.pathname);
+      return route.fulfill({ status: r.status, headers: { 'content-type': r.headers.get('content-type') }, body: Buffer.from(await r.arrayBuffer()) });
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto('https://juanete.test/');
+    await p.evaluate((s) => { for (const k in s) localStorage.setItem(k, s[k]); }, store);
+    await p.reload();
+    return p;
+  };
+  const list = async (p) => { await p.waitForTimeout(500); return (await p.locator('#rank-list li').allTextContents()).map((t) => t.replace(/^\D*?\d*\.?(?=\p{L})/u, '')); };
+  const names = async (p) => { await p.waitForTimeout(500); return p.locator('#rank-list li span').allTextContents(); };
+
+  const a = await phone({ 'juanete.nombre': 'Gabino', 'juanete.record': '88' });
+  await a.tap('#btn-rank');
+  assert.deepEqual(await names(a), ['Gabino'], 'sin servidor enseña lo del móvil');
+  assert.match(await a.textContent('#rank-note'), /no está disponible/);
+  down = false;
+  await a.reload(); await a.waitForTimeout(500); // la partida antigua se sube sola
+
+  const b = await phone();
+  await b.tap('#btn-rank');
+  assert.deepEqual(await names(b), ['Gabino'], 'otro móvil ve a Gabino');
+  await b.fill('#player', 'Ana'); await b.tap('#rank-me button');
+  await b.tap('#btn-rank-close');
+  await b.tap('#btn-start'); await b.waitForTimeout(700); await b.keyboard.down('ArrowRight');
+  await ended(b);
+  if ((await screen(b)) === 'record') { assert.equal(await b.inputValue('#name'), 'Ana', 'recuerda el nombre'); await b.waitForTimeout(500); await b.click('#record-box .big'); }
+  await b.waitForTimeout(700);
+  const m = Number(await b.textContent('#over-m'));
+  await b.tap('#btn-rank');
+  assert.deepEqual(await names(b), m ? ['Gabino', 'Ana'] : ['Gabino']);
+  await b.screenshot({ path: 'tests/shots/ranking.png' });
+
+  // Gabino estrena móvil: con poner su nombre recupera sus 88 metros
+  const c = await phone();
+  await c.tap('#btn-rank'); await c.fill('#player', 'gabino'); await c.tap('#rank-me button');
+  await c.waitForTimeout(600);
+  assert.equal(await c.locator('#rank-list li.me').count(), 1);
+  assert.equal(await c.evaluate(() => JSON.parse(localStorage.getItem('juanete.jugadores'))[0].meters), 88);
+  assert.ok((await list(c)).length === (m ? 2 : 1), 'sin duplicados');
+  globalThis.fetch = real;
 });
 
 await check('la barra llega a 25 m, cambia de escenario y los metros se suman', 'iPhone SE', async (p) => {

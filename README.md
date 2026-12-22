@@ -45,6 +45,7 @@ los obstáculos, en `src/ObstacleManager.ts`; las frases de cada sitio, en `src/
   3. *Deployments* → último → *Redeploy*.
   4. Panel privado: `https://TU-PROYECTO.vercel.app/api/juego?panel=TU_CLAVE` (visitas, partidas y borrar nombres del ranking).
 - Para que la copia de GitHub Pages cuente también, crear la variable de repositorio `API_URL` con `https://TU-PROYECTO.vercel.app/api/juego`.
+- Cada nombre es un jugador, juegue desde donde juegue (sin contraseña: quien escribe «Gabino» juega como Gabino). Las marcas hechas sin conexión se suben solas, hasta 300 m.
 - No se guardan IP ni datos personales: solo totales y, si el jugador lo escribe, su nombre con su mejor marca.
 
 ## Música
