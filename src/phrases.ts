@@ -4,6 +4,7 @@ import type { ObstacleKind } from './ObstacleManager.ts';
 
 export const START = ['¡Voy bien, voy bien...!', '¡Despacio, que todavía tengo los puntos frescos!', '¡Mis pies no estaban preparados para esto!'];
 export const DANGER = [
+  '¡Bailando con mis amigos pierdo el control!', '¡Que no voy borracho, que es la operación!',
   '¡Que me voy, que me voy!', '¡Que alguien me traiga una silla!', '¡Por ahí no, que me da un tirón!',
   '¡Uy, uy, uy, UY!', '¡Los dientes no, que soy dentista!', '¡Agárrame, Mari Carmen!', '¡Me cago en la rehabilitación!', '¡Esto no me lo cubre el seguro!',
 ];
@@ -20,6 +21,9 @@ export const SHOUTS = ['¡UY-UY-UY-UY-UY!', '¡BEEEEEE!', '¡HIP! ¡Perdón!', '
 export const MISS = ['¡Por los pelos! Y tengo muchos.', '¡Ja! ¡Has fallado, Puri!', '¡Reflejos de gacela coja!'];
 export const SAVED = ['¡Controlado! Todo controlado.', '¡Si es que soy un gimnasta!', '¡Ha sido aposta!', '¡Olé mis pies!'];
 export const IDLE = [
+  'Bailando con mis amigos pierdo el control...', '¡No pienso pagar, pagar por entrar en tu mierda de bar!',
+  '¿Cómo que con vendas no se entra? ¡Si van a juego con la bata!', 'Yo no ando raro. Es que llevo el ritmo por dentro.',
+  'Una copa y me voy. Bueno, me caigo.', 'En mis tiempos yo cerraba las discotecas. Ahora, ni la puerta.',
   '¡No siento las piernas! Bueno, un poco sí.', 'El médico dijo reposo. Pero no dijo cuánto.', '¿Falta mucho para el bar?',
   'Yo de muelas sé mucho. De pies, poco.', '¿Y si paso la consulta a videollamada?', 'Un pasito... y otro pasito...', 'Esto con unas pantuflas no pasaba.', 'Total, solo son veinte puntos por pie.',
 ];

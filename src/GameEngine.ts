@@ -300,7 +300,7 @@ export class GameEngine {
     if (this.state !== 'playing') return;
     const s = pick(Math.random() < 0.5 ? say.SHOUTS : lines);
     this.nextTalk = this.now + 2.6;
-    if (!this.ui.toastOn) this.ui.say(s, this.now, 1.7);
+    if (!this.ui.toastOn) this.ui.say(s, this.now, 1.2 + s.length * 0.03);
   }
 
   private updatePlay() {
@@ -318,7 +318,7 @@ export class GameEngine {
     } else if (this.wasDanger && lean < 0.15) {
       if (this.now - this.wasDanger < 2.5) { this.anim.cheer(this.world.time); this.talk(pick(say.SAVED), 1.7); }
       this.wasDanger = 0;
-    } else if (this.now > this.nextTalk + 5) this.talk(pick(say.IDLE), 2.4);
+    } else if (this.now > this.nextTalk + 1.5) { const s = pick(say.IDLE); this.talk(s, 1.6 + s.length * 0.035); }
 
     // Ayuda visual en las primeras partidas: qué botón toca
     const learning = this.score.plays < 3 && p.x < 22;
