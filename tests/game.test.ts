@@ -218,24 +218,21 @@ test('lee el reto de la URL y descarta basura', () => {
   for (const q of ['', '?challenge=', '?challenge=0', '?challenge=-5', '?challenge=abc', '?challenge=1e9', '?challenge=9999999', '?challenge=<b>1</b>']) assert.equal(t(q), null, q);
 });
 
-test('mensajes de WhatsApp: primera marca, victoria, derrota y empate', () => {
+test('mensaje de WhatsApp', () => {
   const free = new ChallengeManager('https://x.es/j/?fbclid=1');
-  const m = free.message({ meters: 127, itemShare: ITEMS.bottle.share });
-  for (const s of ['JUANETE', '127 metros', 'lleva una botella en la cabeza y aun así', '¿Te atreves', 'https://x.es/j/?challenge=127']) assert.ok(m.includes(s), s);
-  assert.ok(!m.includes('fbclid'));
-  assert.ok(free.message({ meters: 1 }).includes('1 metro.'));
-  assert.ok(free.message({ meters: 0 }).endsWith('https://x.es/j/'));
+  assert.equal(free.message({ meters: 127, name: 'Gabino' }), 'Gabino te reta a Juanete\nTiene los pies recién operados, y se la ha pegado a los 127 metros.\n\nJuega aquí\nhttps://x.es/j/?challenge=127&de=Gabino&r=Gabino.127');
+  assert.ok(new ChallengeManager('https://x.es/').message({ meters: 30 }).startsWith('Te reto a Juanete\n'));
+  assert.ok(free.message({ meters: 1 }).includes('al primer metro.'));
+  assert.ok(new ChallengeManager('https://x.es/j/').message({ meters: 0 }).endsWith('\nhttps://x.es/j/'));
 
+  // Al devolver un reto perdido se cuentan los metros propios, pero el listón del enlace no baja.
   const ch = new ChallengeManager('https://x.es/j/?challenge=127');
-  const win = ch.message({ meters: 154 });
-  assert.ok(win.includes('camine 154 metros') && win.includes('Tus 127 metros son cosa del pasado') && win.includes('?challenge=154'));
   const lose = ch.message({ meters: 100 });
-  assert.ok(lose.includes('Me has ganado por 27 metros') && lose.includes('no se va a quedar así') && lose.includes('?challenge=127'));
-  assert.ok(ch.message({ meters: 127 }).includes('EMPATE'));
-
+  assert.ok(lose.includes('a los 100 metros') && lose.includes('?challenge=127'));
+  assert.ok(ch.message({ meters: 154 }).includes('?challenge=154'));
   const u = new URL(ch.whatsappLink({ meters: 154 }));
   assert.equal(u.origin + u.pathname, 'https://wa.me/');
-  assert.equal(u.searchParams.get('text'), win);
+  assert.equal(u.searchParams.get('text'), ch.message({ meters: 154 }));
 });
 
 test('el enlace va solo en su línea y con dominio público para que WhatsApp lo haga pulsable', () => {
@@ -306,7 +303,7 @@ test('nombres: se limpian, viajan en el enlace y firman el reto', () => {
   assert.equal(cleanName(null), '');
   const a = new ChallengeManager('https://x.es/j/');
   const msg = a.message({ meters: 127, name: 'Gabino' });
-  assert.ok(msg.startsWith('🥊 *Gabino te reta a JUANETE*'), msg);
+  assert.ok(msg.startsWith('Gabino te reta a Juanete\n'), msg);
   const link = msg.split('\n').pop()!;
   assert.match(link, /^https:\/\/x\.es\/j\/\?challenge=127&de=Gabino&r=Gabino\.127$/);
   const b = new ChallengeManager(link);
@@ -321,7 +318,6 @@ test('ranking del grupo: se acumula por la cadena, con la mejor marca de cada un
   assert.equal(c.from, 'María José');
   assert.equal(c.holder, 'Gabino', 'la marca a batir sigue siendo de Gabino');
   const text = c.message({ meters: 140, name: 'Ñoño 2' });
-  assert.ok(text.includes('1. Ñoño 2: 140 m') && text.includes('2. Gabino: 127 m') && text.includes('3. María José: 90 m'), text);
   const d = new ChallengeManager(text.split('\n').pop()!);
   assert.equal(d.target, 140);
   assert.deepEqual(d.group.map((e) => e.name), ['Ñoño 2', 'Gabino', 'María José']);

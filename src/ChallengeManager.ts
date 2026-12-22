@@ -1,5 +1,5 @@
 export type Outcome = 'none' | 'won' | 'lost' | 'tied';
-export interface ShareInput { meters: number; itemShare?: string | null; name?: string }
+export interface ShareInput { meters: number; name?: string }
 export interface Entry { name: string; meters: number }
 
 const MAX_NAMES = 8;
@@ -19,9 +19,7 @@ export function mergeRanking(...lists: Entry[][]): Entry[] {
   return out.sort((a, b) => b.meters - a.meters);
 }
 
-const NAME = 'JUANETE: ¡NO TE ME CAIGAS!';
 const MAX = 99999;
-const m = (n: number) => `${n} ${n === 1 ? 'metro' : 'metros'}`;
 
 /** ¿Es una dirección que un amigo pueda abrir desde su móvil? */
 function isPublic(u: URL) {
@@ -99,31 +97,11 @@ export class ChallengeManager {
     return `${this.base}?${q}`;
   }
 
-  message(input: ShareInput): string {
-    const name = cleanName(input.name);
-    const who = name ? `🥊 *${name} te reta a JUANETE*\n\n` : '';
-    return who + this.body({ ...input, name });
-  }
-
-  private body({ meters, itemShare, name = '' }: ShareInput): string {
-    const list = this.ranking(name, meters);
-    const table = list.length > 1 ? `🏆 *Ranking*\n${list.slice(0, 5).map((e, i) => `${i + 1}. ${e.name}: ${e.meters} m`).join('\n')}\n\n` : '';
+  message({ meters, name: raw }: ShareInput): string {
+    const name = cleanName(raw);
+    const where = meters < 1 ? 'antes del primer metro' : meters === 1 ? 'al primer metro' : `a los ${meters} metros`;
     // La URL va sola en su línea y sin nada pegado: así WhatsApp la detecta como vínculo.
-    const link = `${table}👇 Juega aquí:\n${this.url(meters, name)}`;
-    const t = this.target ?? 0;
-    switch (this.outcome(meters)) {
-      case 'won':
-        return `😎 ¡JA! He conseguido que Juanete camine ${m(meters)}. Tus ${m(t)} son cosa del pasado.\n\n¡Inténtalo otra vez!\n\n🩹 ${NAME}\n\n${link}`;
-      case 'tied':
-        return `😤 ¡EMPATE! Juanete ha caminado ${m(meters)}, clavado a tu marca. Esto hay que desempatarlo.\n\n¿Quién pasa de ${m(t)}?\n\n🩹 ${NAME}\n\n${link}`;
-      case 'lost':
-        return `😭 Me has ganado por ${m(t - meters)}: mi Juanete se ha caído a los ${m(meters)}. Pero esto no se va a quedar así...\n\nLa marca a batir sigue en ${m(t)}. ¿Quién se atreve a superarla?\n\n🩹 ${NAME}\n\n${link}`;
-    }
-    if (meters < 10) {
-      return `😂 Mi Juanete se ha pegado el tortazo a los ${m(meters)}.\n\nTiene los pies recién operados y yo no he ayudado mucho.\n\n¿A que tú tampoco llegas lejos? Supérame si puedes.\n\n🩹 ${NAME}\n\n${link}`;
-    }
-    const why = itemShare ? `Tiene los pies recién operados, ${itemShare} y aun así` : 'Tiene los pies recién operados y aun así';
-    return `😂 ¡He conseguido que Juanete camine ${m(meters)} sin partirse la crisma!\n\n${why} ha llegado más lejos que tú en toda tu vida.\n\n¿Te atreves a superarme?\n\n🩹 ${NAME}\n\n${link}`;
+    return `${name ? `${name} te reta` : 'Te reto'} a Juanete\nTiene los pies recién operados, y se la ha pegado ${where}.\n\nJuega aquí\n${this.url(meters, name)}`;
   }
 
   whatsappLink(input: ShareInput) {

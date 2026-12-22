@@ -7,8 +7,6 @@ export type ItemKind = 'bag' | 'bottle' | 'eggs' | 'oranges' | 'bread' | 'twobag
 export interface ItemSpec {
   title: string;
   sub: string;
-  /** «... lleva X y aun así...» para el mensaje de WhatsApp. */
-  share: string;
   mass: number;
   /** Altura del punto de agarre sobre el suelo. */
   h: number;
@@ -20,12 +18,12 @@ export interface ItemSpec {
 }
 
 export const ITEMS: Record<ItemKind, ItemSpec> = {
-  bag: { title: 'LA BOLSA DE LA COMPRA', sub: 'Se balancea y tira de él', share: 'va cargado con la bolsa de la compra', mass: 0.17, h: 0.78, x: 0.24, len: 0.42, damping: 0.6 },
-  bread: { title: 'UNA BARRA DE PAN', sub: 'Larga como un día sin ídem', share: 'lleva una barra de pan bajo el brazo', mass: 0.16, h: 1.12, x: -0.2, len: 0, damping: 0 },
-  bottle: { title: 'BOTELLA EN LA CABEZA', sub: '¿Y esto a quién se le ocurre?', share: 'lleva una botella en la cabeza', mass: 0.085, h: 1.9, x: 0, len: 0, damping: 0 },
-  eggs: { title: 'UNA CAJA DE HUEVOS', sub: 'Pesa por delante. ¡Que son camperos!', share: 'lleva una caja de huevos en las manos', mass: 0.1, h: 1.05, x: 0.36, len: 0, damping: 0 },
-  oranges: { title: 'DOS KILOS DE NARANJAS', sub: 'Con mucho, pero mucho vaivén', share: 'va cargado con dos kilos de naranjas', mass: 0.18, h: 0.78, x: 0.17, len: 0.55, damping: 0.35 },
-  twobags: { title: 'DOS BOLSAS DEL SÚPER', sub: 'Un solo viaje, como los valientes', share: 'lleva dos bolsas del súper en un solo viaje', mass: 0.16, h: 0.78, x: 0.22, len: 0.42, damping: 0.5 },
+  bag: { title: 'LA BOLSA DE LA COMPRA', sub: 'Se balancea y tira de él', mass: 0.17, h: 0.78, x: 0.24, len: 0.42, damping: 0.6 },
+  bread: { title: 'UNA BARRA DE PAN', sub: 'Larga como un día sin ídem', mass: 0.16, h: 1.12, x: -0.2, len: 0, damping: 0 },
+  bottle: { title: 'BOTELLA EN LA CABEZA', sub: '¿Y esto a quién se le ocurre?', mass: 0.085, h: 1.9, x: 0, len: 0, damping: 0 },
+  eggs: { title: 'UNA CAJA DE HUEVOS', sub: 'Pesa por delante. ¡Que son camperos!', mass: 0.1, h: 1.05, x: 0.36, len: 0, damping: 0 },
+  oranges: { title: 'DOS KILOS DE NARANJAS', sub: 'Con mucho, pero mucho vaivén', mass: 0.18, h: 0.78, x: 0.17, len: 0.55, damping: 0.35 },
+  twobags: { title: 'DOS BOLSAS DEL SÚPER', sub: 'Un solo viaje, como los valientes', mass: 0.16, h: 0.78, x: 0.22, len: 0.42, damping: 0.5 },
 };
 
 interface Pendulum { x: number; h: number; angle: number; vel: number }

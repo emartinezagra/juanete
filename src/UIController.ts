@@ -2,7 +2,7 @@ import type { Entry, Outcome } from './ChallengeManager.ts';
 import type { Dir } from './utils.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-export type Screen = 'start' | 'play' | 'over' | 'pause' | 'rank' | 'record';
+export type Screen = 'start' | 'play' | 'over' | 'pause' | 'rank' | 'record' | 'who';
 
 export interface ResultView {
   meters: number;
@@ -33,10 +33,24 @@ export class UIController {
   private bubbleUntil = 0;
   private count = 0;
 
-  on(h: { start(): void; retry(): void; mute(): void; resume(): void; rank(): void; closeRank(): void; name(v: string | null): void; player(v: string): void; share(): void }) {
+  on(h: { start(): void; retry(): void; mute(): void; resume(): void; rank(): void; closeRank(): void; name(v: string | null): void; player(v: string): void; share(): void; needName(): boolean; who(v: string | null): void }) {
     $('btn-rank').addEventListener('click', h.rank);
     $('btn-rank-close').addEventListener('click', h.closeRank);
-    $('btn-share').addEventListener('click', h.share);
+    // Sin nombre, antes de abrir WhatsApp se pregunta quién reta (una sola vez: después se recuerda).
+    let asked = false;
+    $('btn-share').addEventListener('click', (e) => {
+      if (!asked && h.needName()) { e.preventDefault(); this.lock($('who-box')); this.screen('who'); return; }
+      asked = false;
+      h.share();
+    });
+    const send = (name: string | null) => {
+      h.who(name);
+      this.screen('over');
+      asked = true;
+      $('btn-share').click(); // dentro del mismo toque, para que el móvil deje abrir WhatsApp
+    };
+    $('who-box').addEventListener('submit', (e) => { e.preventDefault(); const n = $<HTMLInputElement>('who-name'); n.blur(); send(n.value); });
+    $('btn-who-skip').addEventListener('click', () => send(null));
     $('record-box').addEventListener('submit', (e) => { e.preventDefault(); const n = $<HTMLInputElement>('name'); n.blur(); h.name(n.value); });
     $('rank-me').addEventListener('submit', (e) => { e.preventDefault(); const n = $<HTMLInputElement>('player'); n.blur(); if (n.value.trim()) h.player(n.value); });
     $('btn-name-skip').addEventListener('click', () => h.name(null));

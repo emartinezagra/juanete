@@ -117,11 +117,24 @@ await check('el botón abre WhatsApp con el mensaje', 'Pixel 7', async (p, ctx) 
   await p.keyboard.down('ArrowRight');
   await over(p);
   await p.waitForTimeout(600);
-  const [popup] = await Promise.all([ctx.waitForEvent('page'), p.tap('#btn-share')]);
+  await p.tap('#btn-share');
+  assert.equal(await screen(p), 'who', 'sin nombre, pregunta quién reta');
+  await p.waitForTimeout(500); await p.screenshot({ path: 'tests/shots/quien.png' });
+  await p.fill('#who-name', 'Gabino');
+  const [popup] = await Promise.all([ctx.waitForEvent('page'), p.tap('#who-box .big')]);
   await popup.waitForLoadState();
   const u = new URL(popup.url());
   assert.equal(u.host, 'wa.me');
-  assert.ok(u.searchParams.get('text').includes('JUANETE') && u.searchParams.get('text').includes(base));
+  assert.ok(u.searchParams.get('text').startsWith('Gabino te reta a Juanete\n') && u.searchParams.get('text').includes(base));
+  assert.equal(await screen(p), 'over');
+  const [again] = await Promise.all([ctx.waitForEvent('page'), p.tap('#btn-share')]);
+  assert.equal(new URL(again.url() === 'about:blank' ? (await again.waitForURL(/wa\.me/), again.url()) : again.url()).host, 'wa.me', 'con nombre no vuelve a preguntar');
+  await p.evaluate(() => localStorage.clear()); await p.reload();
+  await p.tap('#btn-start'); await p.keyboard.down('ArrowRight'); await over(p); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(600);
+  await p.tap('#btn-share'); await p.waitForTimeout(500);
+  const [anon] = await Promise.all([ctx.waitForEvent('page'), p.tap('#btn-who-skip')]);
+  await anon.waitForLoadState();
+  assert.ok(new URL(anon.url()).searchParams.get('text').startsWith('Te reto a Juanete\n'));
 });
 
 await check('cadena de retos: A reta, B pierde, C gana, D recibe la nueva marca', 'iPhone 13', async (p) => {
@@ -141,12 +154,12 @@ await check('cadena de retos: A reta, B pierde, C gana, D recibe la nueva marca'
   await p.tap('#btn-start');
   assert.equal(await p.textContent('#goal-label'), 'Reto: 40 m');
   const b = await finishAt(30);
-  assert.ok(b.text.includes('ganado por 10 metros') && b.link.endsWith('?challenge=40'));
+  assert.ok(b.text.includes('a los 30 metros') && b.link.endsWith('?challenge=40'));
   assert.match(await p.textContent('#over-badge'), /faltado 10 m/);
   await enter(b.link);
   await p.tap('#btn-start');
   const c = await finishAt(55.2);
-  assert.ok(c.text.includes('Tus 40 metros') && c.link.endsWith('?challenge=55'));
+  assert.ok(c.text.includes('a los 55 metros') && c.link.endsWith('?challenge=55'));
   assert.match(await p.textContent('#over-badge'), /Reto superado/);
   await enter(c.link);
   assert.match(await p.textContent('#challenge'), /55 metros/);
@@ -209,7 +222,7 @@ await check('con nombre: «X te reta a Juanete», ranking del grupo y ranking de
   await p.waitForTimeout(500);
   for (const t of ['Copiar mensaje', 'te reta a Juanete', 'Demuéstralo']) assert.equal(await p.locator(`text=${t}`).filter({ visible: true }).count(), 0, t);
   const t1 = await shareText(p);
-  assert.ok(t1.startsWith('🥊 *Ada Díaz te reta a JUANETE*'), t1);
+  assert.ok(t1.startsWith('Ada Díaz te reta a Juanete\n'), t1);
   await p.tap('#btn-retry'); await p.evaluate(() => { juanete.world.distance = 20; juanete.world.physics.theta = 1.1; }); await ended(p);
   assert.equal(await screen(p), 'over', 'sin récord no se pide nada');
   const link = t1.split('\n').pop();
@@ -220,7 +233,7 @@ await check('con nombre: «X te reta a Juanete», ranking del grupo y ranking de
   await p.tap('#btn-start'); await finishAt(60, 'Gabino');
   await p.waitForTimeout(500); await p.screenshot({ path: 'tests/shots/fin-nombre.png' });
   const t2 = await shareText(p);
-  assert.ok(t2.includes('1. Gabino: 60 m') && t2.includes('2. Ada Díaz: 42 m'), t2);
+  assert.ok(t2.startsWith('Gabino te reta') && t2.includes('a los 60 metros') && t2.includes('r=Gabino.60_Ada+D%C3%ADaz.42'), t2);
   for (const id of ['#btn-share', '#btn-retry']) { const b = await p.locator(id).boundingBox(); assert.ok(b.y + b.height <= p.viewportSize().height, id); }
   await p.tap('#btn-rank');
   assert.deepEqual(await p.locator('#rank-list li span').allTextContents(), ['Gabino', 'Ada Díaz']);

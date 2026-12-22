@@ -74,7 +74,7 @@ body {
 
 /* ---------- Pantallas ---------- */
 section { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: calc(16px + var(--st)) 16px calc(16px + var(--sb)); text-align: center; visibility: hidden; }
-[data-screen=start] #start, [data-screen=over] #over, [data-screen=pause] #pause, [data-screen=rank] #rank, [data-screen=record] #record { visibility: visible; }
+[data-screen=start] #start, [data-screen=over] #over, [data-screen=pause] #pause, [data-screen=rank] #rank, [data-screen=record] #record, [data-screen=who] #who { visibility: visible; }
 .bottom { margin-top: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 h1 { font: 400 16px/1 var(--head); margin-top: min(6vh, 50px); }
 .logo { display: block; font-size: min(17.6vw, 10.4vh); letter-spacing: -.01em; color: var(--gold); -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; transform: rotate(-4deg); filter: drop-shadow(0 6px 0 var(--red)); }
@@ -107,14 +107,14 @@ h1 { font: 400 16px/1 var(--head); margin-top: min(6vh, 50px); }
 #over-badge { white-space: nowrap; margin-top: 9px; padding: 4px 13px; font-size: 17px; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; }
 #over-badge.win { background: #7ff0b8; } #over-badge.lose { background: #ff9e94; }
 #over-comment { font-size: 17px; padding: 6px 12px; }
-#record { justify-content: center; background: rgba(36, 26, 51, .6); }
-#record-box { width: 100%; max-width: 350px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 18px 8px; background: var(--paper); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 7px 0 var(--ink); }
-#record-box h2 { font: 400 min(7.4vw, 30px)/1 var(--head); color: var(--red); }
+#record, #who { justify-content: center; background: rgba(36, 26, 51, .6); }
+.box { width: 100%; max-width: 350px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 18px 8px; background: var(--paper); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 7px 0 var(--ink); }
+#record-box h2, #who-box h2 { font: 400 min(7.4vw, 30px)/1 var(--head); color: var(--red); }
 #record-m { font: 400 min(15vw, 9vh)/1 var(--head); }
 #record-box label { font-size: 19px; }
-#name { width: 100%; height: 54px; padding: 0 12px; font: 700 24px/1 var(--body); color: var(--ink); text-align: center; background: #fff; border: 3px solid var(--ink); border-radius: 12px; -webkit-user-select: text; user-select: text; }
-#record-box .link { color: var(--ink); }
-[data-screen=record] #record-box { animation: drop .3s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+#name, #who-name { width: 100%; height: 54px; padding: 0 12px; font: 700 24px/1 var(--body); color: var(--ink); text-align: center; background: #fff; border: 3px solid var(--ink); border-radius: 12px; -webkit-user-select: text; user-select: text; }
+#record-box .link, #who-box .link { color: var(--ink); }
+[data-screen=record] #record-box, [data-screen=who] #who-box { animation: drop .3s cubic-bezier(.2, 1.6, .4, 1) backwards; }
 #name::placeholder { color: #8a7f94; }
 /* ---------- Ranking ---------- */
 #rank { gap: 12px; background: rgba(36, 26, 51, .72); }

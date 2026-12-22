@@ -63,13 +63,23 @@
   </section>
 
   <section id="record">
-    <form id="record-box">
+    <form id="record-box" class="box">
       <h2>¡NUEVO RÉCORD!</h2>
       <p id="record-m"></p>
       <label for="name">Nombre para el ranking</label>
       <input id="name" type="text" maxlength="14" placeholder="Tu nombre" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="done">
       <button class="big">GUARDAR</button>
       <button id="btn-name-skip" type="button" class="link">Ahora no</button>
+    </form>
+  </section>
+
+  <section id="who">
+    <form id="who-box" class="box">
+      <h2>¿QUIÉN RETA?</h2>
+      <input id="who-name" type="text" maxlength="14" placeholder="Tu nombre" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="send" aria-label="Tu nombre">
+      <button class="big wa">RETAR</button>
+      <p>Saldrá también en el ranking.</p>
+      <button id="btn-who-skip" type="button" class="link">Enviar sin nombre</button>
     </form>
   </section>
 

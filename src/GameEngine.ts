@@ -1,6 +1,6 @@
 import { AnimationController } from './AnimationController.ts';
 import { AudioManager } from './AudioManager.ts';
-import { ITEMS, type ItemKind } from './CarriedItems.ts';
+import type { ItemKind } from './CarriedItems.ts';
 import { ChallengeManager, cleanName, mergeRanking, type Entry } from './ChallengeManager.ts';
 import { ellipse, type Ctx } from './draw.ts';
 import { drawPigeon } from './hazardArt.ts';
@@ -89,6 +89,13 @@ export class GameEngine {
       resume: () => this.resume(),
       mute: () => this.ui.setMuted(!this.audio.toggle()),
       share: () => this.online.shared(),
+      needName: () => !this.score.name,
+      who: (v) => {
+        if (v) this.score.setName(v, this.lastMeters);
+        this.ui.setBest(this.score.best);
+        this.refreshShare();
+        if (v) void this.sendScore();
+      },
       rank: () => { this.back = this.state === 'over' ? 'over' : 'start'; this.everyone = null; this.ui.screen('rank'); void this.showRanking(); },
       player: (v) => {
         this.score.setName(v);
@@ -147,7 +154,7 @@ export class GameEngine {
   }
 
   private action() {
-    if (this.ui.current === 'record') return;
+    if (this.ui.current === 'record' || this.ui.current === 'who') return;
     if (this.ui.current === 'rank') { this.ui.screen(this.back); return; }
     if (this.state === 'menu') this.start();
     else if (this.state === 'paused') this.resume();
@@ -172,7 +179,7 @@ export class GameEngine {
 
   /** Enlace de WhatsApp al día con la última marca y el nombre escrito. */
   private refreshShare() {
-    const input = { meters: this.lastMeters, itemShare: this.lastItem ? ITEMS[this.lastItem].share : null, name: this.score.name };
+    const input = { meters: this.lastMeters, name: this.score.name };
     this.ui.setShare(this.challenge.whatsappLink(input));
   }
 
