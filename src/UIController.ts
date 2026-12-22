@@ -7,6 +7,8 @@ export type Screen = 'start' | 'play' | 'over' | 'pause';
 export interface ResultView {
   meters: number;
   comment: string;
+  /** «calle 50», «bar 23»... */
+  parts: string[];
   isRecord: boolean;
   best: number;
   outcome: Outcome;
@@ -81,6 +83,14 @@ export class UIController {
     if (target) this.goalFill.style.transform = `scaleX(${Math.min(1, m / target)})`;
   }
 
+  stage(i: number, name: string) { $('stage-label').textContent = `Nivel ${i + 1} · ${name}`; this.stageProgress(0); }
+  /** 0..1 dentro del escenario actual. */
+  stageProgress(k: number) {
+    $('stage-fill').style.transform = `scaleX(${k.toFixed(3)})`;
+    $('stage').classList.toggle('far', k > 0.45); // el nombre se aparta del pie
+    $('stage-foot').style.left = `${(k * 100).toFixed(1)}%`;
+  }
+
   pressed(d: Dir) {
     this.left.classList.toggle('down', d === -1);
     this.right.classList.toggle('down', d === 1);
@@ -124,6 +134,10 @@ export class UIController {
     const u = r.meters === 1 ? 'METRO' : 'METROS';
     $('over-unit').textContent = `¡${u}!`;
     $('over-comment').textContent = r.comment;
+    const sum = $('over-sum');
+    const extra = r.parts.length - 4;
+    sum.hidden = r.parts.length < 2;
+    sum.textContent = (extra > 0 ? `${extra} antes + ` : '') + r.parts.slice(-4).join(' + ') + ' m';
     const badge = $('over-badge');
     let b = r.isRecord ? '¡Nuevo récord personal!' : `Tu récord: ${r.best} m`;
     let cls = r.isRecord ? 'win' : '';

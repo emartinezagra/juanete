@@ -1,13 +1,15 @@
 import { DifficultyManager } from './DifficultyManager.ts';
 import type { PhysicsController } from './PhysicsController.ts';
+import { nearDoor, type Scene } from './StageManager.ts';
 import { clamp, Rng } from './utils.ts';
 
 export type HazardKind = 'drop' | 'ball' | 'pigeon' | 'gust';
-export type DropSkin = 'pot' | 'shoe' | 'ham';
+export type DropSkin = 'pot' | 'shoe' | 'ham' | 'beer' | 'guitar' | 'tooth' | 'brush';
 
 export interface Hazard {
   kind: HazardKind;
   skin: DropSkin;
+  scene: Scene;
   /** Hacia dónde empuja. En los que caen se decide al golpear, según por qué lado le den. */
   dir: 1 | -1;
   t: number;
@@ -23,15 +25,21 @@ export interface Hazard {
 
 export type HazardEvent = { type: 'warn' | 'hit' | 'miss'; hazard: Hazard };
 
-export const HAZARDS: Record<HazardKind, { label: string; warn: number; hold: number }> = {
-  drop: { label: '¡CUIDADO ARRIBA!', warn: 1.5, hold: 0 },
-  ball: { label: '¡BALONAZO!', warn: 1.15, hold: 0 },
-  pigeon: { label: '¡PALOMA!', warn: 1.2, hold: 2.6 },
-  gust: { label: '¡VENTOLERA!', warn: 0.8, hold: 1.4 },
+export const HAZARDS: Record<HazardKind, { warn: number; hold: number }> = {
+  drop: { warn: 1.5, hold: 0 },
+  ball: { warn: 1.15, hold: 0 },
+  pigeon: { warn: 1.2, hold: 2.6 },
+  gust: { warn: 0.8, hold: 1.4 },
+};
+export const HAZARD_LABELS: Record<Scene, Record<HazardKind, string>> = {
+  street: { drop: '¡CUIDADO ARRIBA!', ball: '¡BALONAZO!', pigeon: '¡PALOMA!', gust: '¡VENTOLERA!' },
+  bar: { drop: '¡VUELAN COSAS!', ball: '¡ACEITUNA!', pigeon: '¡PALOMA!', gust: '¡MENUDO ERUCTO!' },
+  concert: { drop: '¡CUIDADO ARRIBA!', ball: '¡BALÓN DE PLAYA!', pigeon: '¡PALOMA ROCKERA!', gust: '¡SUBEN LOS GRAVES!' },
+  clinic: { drop: '¡CUIDADO ARRIBA!', ball: '¡CARAMELO!', pigeon: '¡PALOMA SIN CITA!', gust: '¡CHORRO DE AIRE!' },
 };
 export const DROP_FALL = 0.85;
 const ORDER: HazardKind[] = ['drop', 'ball', 'pigeon', 'gust'];
-const SKINS: DropSkin[] = ['pot', 'shoe', 'ham'];
+const SKINS: Record<Scene, DropSkin[]> = { street: ['pot', 'shoe', 'ham'], bar: ['beer', 'ham'], concert: ['guitar', 'beer', 'shoe'], clinic: ['tooth', 'brush'] };
 
 /**
  * Cosas que le pasan a Juanete sin pisarlas. Siempre avisan antes: las macetas se esquivan
@@ -43,8 +51,10 @@ export class HazardManager {
   private introduced = 0;
   private rng: Rng;
   private diff: DifficultyManager;
+  private sceneAt: (x: number) => Scene;
 
-  constructor(rng: Rng, diff: DifficultyManager) {
+  constructor(rng: Rng, diff: DifficultyManager, sceneAt: (x: number) => Scene = () => 'street') {
+    this.sceneAt = sceneAt;
     this.rng = rng;
     this.diff = diff;
   }
@@ -52,8 +62,9 @@ export class HazardManager {
   start(kind: HazardKind, p: PhysicsController): Hazard {
     const { rng } = this;
     const s = HAZARDS[kind];
+    const scene = this.sceneAt(p.x);
     this.current = {
-      kind, skin: rng.pick(SKINS), dir: rng.sign(), t: 0, warn: s.warn, hold: s.hold, state: 'warn', hit: false,
+      kind, scene, skin: rng.pick(SKINS[scene]), dir: rng.sign(), t: 0, warn: s.warn, hold: s.hold, state: 'warn', hit: false,
       // Apunta a donde estará la cabeza si no cambia nada.
       x: p.x + p.v * s.warn + Math.sin(p.theta) * 1.2 + rng.range(-0.12, 0.12),
     };
@@ -64,7 +75,7 @@ export class HazardManager {
   update(dt: number, p: PhysicsController): { torque: number; events: HazardEvent[] } {
     const events: HazardEvent[] = [];
     const d = this.diff.at(p.x);
-    if (!this.current && p.x >= this.nextX) {
+    if (!this.current && p.x >= this.nextX && !nearDoor(p.x, 4, 3)) {
       const kind = this.introduced < ORDER.length ? ORDER[this.introduced++] : this.rng.pick(ORDER);
       events.push({ type: 'warn', hazard: this.start(kind, p) });
       this.nextX = p.x + d.hazardGap * this.rng.range(0.75, 1.25);

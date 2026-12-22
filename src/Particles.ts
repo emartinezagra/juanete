@@ -26,7 +26,7 @@ export class Particles {
   }
   /** Lo que ha fallado se hace añicos contra el suelo. */
   shards(x: number, y: number, floor: number, skin: string) {
-    const col = skin === 'pot' ? '#d1662f' : skin === 'ham' ? '#b5423c' : '#8d2a8b';
+    const col = ({ pot: '#d1662f', ham: '#b5423c', beer: '#ffc42e', guitar: '#d62839', tooth: '#fff', brush: '#19b3a6' } as Record<string, string>)[skin] ?? '#8d2a8b';
     for (let i = 0; i < 8; i++) this.add('shard', x, y, rnd(-1.8, 1.8), rnd(-2.6, -0.8), rnd(0.04, 0.08), 2.5, floor, i === 0 && skin === 'pot' ? '#ff5d8f' : col);
   }
   confetti(x: number, y: number) {

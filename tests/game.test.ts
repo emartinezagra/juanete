@@ -7,6 +7,7 @@ import { HazardManager, type HazardKind } from '../src/HazardManager.ts';
 import { CHORDS, freq, SONG } from '../src/MusicPlayer.ts';
 import { OBSTACLES, type ObstacleKind } from '../src/ObstacleManager.ts';
 import { PHYS, PhysicsController } from '../src/PhysicsController.ts';
+import { nearDoor, STAGE_LENGTH, StageManager } from '../src/StageManager.ts';
 import { ScoreManager } from '../src/ScoreManager.ts';
 import { STEP, World } from '../src/World.ts';
 import { Rng, type Dir } from '../src/utils.ts';
@@ -264,4 +265,34 @@ test('la partitura cuadra: 8 corcheas por compás, notas válidas y tiempos fuer
     }
   }
   assert.ok(inside / strong > 0.8, `${inside}/${strong}`);
+});
+
+test('empieza en la calle, cambia cada 50 m sin repetir seguido y los metros suman el total', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const st = new StageManager(new Rng(seed));
+    assert.equal(st.sceneAt(0), 'street');
+    assert.equal(st.sceneAt(49.99), 'street');
+    assert.deepEqual([1, 2, 3].map((i) => st.at(i)).sort(), ['bar', 'clinic', 'concert']);
+    for (let i = 1; i < 20; i++) { assert.notEqual(st.at(i), st.at(i - 1)); assert.notEqual(st.at(i), 'street'); }
+    for (const m of [0, 1, 49, 50, 51, 100, 137, 623]) assert.equal(st.breakdown(m).reduce((a, b) => a + b.meters, 0), m);
+    assert.equal(st.breakdown(137).length, 3);
+  }
+});
+
+test('cada escenario es más rápido y más inestable que el anterior', () => {
+  for (let i = 1; i < 12; i++) {
+    const a = diff.at(i * STAGE_LENGTH - 5);
+    const b = diff.at((i + 1) * STAGE_LENGTH - 5);
+    assert.ok(b.speed > a.speed && b.reflex < a.reflex && b.damping < a.damping && b.hazardForce > a.hazardForce, `escenario ${i}`);
+  }
+  assert.ok(diff.at(75).speed > diff.at(45).speed * 1.12, 'el salto se nota');
+});
+
+test('en las puertas hay respiro: suelo llano y sin obstáculos', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const w = new World(seed);
+    for (let x = 0; x < 320; x += 5) w.obstacles.update(x);
+    for (let d = 50; d <= 300; d += 50) for (let x = d - 1; x <= d + 2.5; x += 0.5) assert.ok(Math.abs(w.terrain.slope(x)) < 1e-9 && Math.abs(w.terrain.curve(x)) < 1e-9, `semilla ${seed}, x=${x}`);
+    for (const o of w.obstacles.list) { assert.equal(nearDoor(o.x), 0); assert.equal(o.scene, w.stages.sceneAt(o.x)); }
+  }
 });

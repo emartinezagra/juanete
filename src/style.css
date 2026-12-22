@@ -37,9 +37,17 @@ body {
 #score { font-family: var(--head); line-height: 1; color: var(--paper); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
 #score b { font-size: min(8vh, 62px); font-weight: 400; font-variant-numeric: tabular-nums; }
 #score i { font-style: normal; font-size: min(3.6vh, 27px); margin-left: 6px; }
-#best { position: absolute; top: 8px; left: 12px; font-size: 15px; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 8px; padding: 3px 8px; }
+/* Barra del escenario: 50 metros y cambia todo */
+#stage { position: relative; height: 24px; margin: 3px 112px 6px 12px; text-align: center; }
+#stage-track { position: absolute; inset: 0; overflow: hidden; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; }
+#stage-fill { width: 100%; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: left; }
+#stage-label { position: absolute; top: 0; right: 14px; font-size: 14px; line-height: 24px; white-space: nowrap; }
+#stage.far #stage-label { right: auto; left: 12px; }
+#stage-foot { position: absolute; top: -4px; width: 30px; height: 32px; margin-left: -15px; background: url('./foot.svg') center / contain no-repeat; }
+#stage-end { white-space: nowrap; position: absolute; left: 100%; top: 0; margin-left: 5px; padding: 0 5px; font-size: 13px; line-height: 20px; color: var(--paper); background: var(--ink); border-radius: 6px; margin-top: 2px; }
+#best { position: absolute; top: 40px; left: 12px; font-size: 15px; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 8px; padding: 3px 8px; }
 #best:empty { display: none; }
-#goal { position: absolute; top: 46px; left: 12px; width: 92px; height: 25px; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); overflow: hidden; font-size: 14px; }
+#goal { position: absolute; top: 74px; left: 12px; width: 92px; height: 25px; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); overflow: hidden; font-size: 14px; }
 #goal-fill { position: absolute; inset: 0; background: #ff9e94; transform: scaleX(0); transform-origin: left; }
 #goal span { position: relative; line-height: 20px; }
 
@@ -59,7 +67,7 @@ body {
 #toast strong { display: block; font: 400 clamp(15px, 4.7vw, 22px)/1.1 var(--head); }
 #toast span { font-size: 15px; }
 #toast.on { opacity: 1; transform: translateX(-50%) rotate(-2deg); transition: transform .28s cubic-bezier(.2, 1.9, .4, 1), opacity .1s; }
-#toast.item { background: #ff9e94; } #toast.win { background: #7ff0b8; }
+#toast.stage { background: #7fd6ff; } #toast.item { background: #ff9e94; } #toast.win { background: #7ff0b8; }
 
 /* ---------- Pantallas ---------- */
 section { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: calc(16px + var(--st)) 16px calc(16px + var(--sb)); text-align: center; visibility: hidden; }
@@ -88,6 +96,7 @@ h1 { font: 400 16px/1 var(--head); margin-top: min(6vh, 50px); }
 .mark b { display: block; font-size: min(37vw, 17vh); font-weight: 400; color: var(--yellow); -webkit-text-stroke-width: 16px; }
 .mark b.long { font-size: min(27vw, 15vh); }
 .mark span { display: block; font-size: min(9vw, 4.6vh); }
+#over-sum { margin-top: 5px; padding: 3px 11px; font-size: 15px; color: #fff; background: var(--ink); border-radius: 8px; }
 #over-badge { white-space: nowrap; margin-top: 9px; padding: 4px 13px; font-size: 17px; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; }
 #over-badge.win { background: #7ff0b8; } #over-badge.lose { background: #ff9e94; }
 #over-comment { font-size: 17px; padding: 6px 12px; }
@@ -110,7 +119,8 @@ h1 { font: 400 16px/1 var(--head); margin-top: min(6vh, 50px); }
   .caption { font-size: 16px; padding: 5px 10px; } .bottom { gap: 7px; }
   #btn-mute { width: 38px; height: 38px; top: calc(6px + var(--st)); right: 6px; padding: 4px; }
   h1 { margin-top: 26px; } .logo-sub { margin-top: 7px; padding: 4px 10px; } #start > .caption { margin-top: 8px; }
-  #over h2 { margin-top: 26px; } .mark b, .mark span { display: inline; } .mark b { font-size: min(27vw, 15vh); } .mark span { margin-left: 8px; font-size: min(7vw, 4.4vh); }
+  #over h2 { margin-top: 26px; } .mark b, .mark span { display: inline; } .mark b { font-size: min(24vw, 14vh); } .mark span { margin-left: 8px; font-size: min(6vw, 4vh); }
+  #over-sum { font-size: 14px; }
   #over-badge { margin-top: 4px; font-size: 15px; }
   .wa { min-height: 60px; } .retry { min-height: 48px; font-size: 18px; } #over-dare { display: none; } #btn-start { min-height: 68px; }
 }

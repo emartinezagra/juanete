@@ -3,6 +3,7 @@ import { DifficultyManager } from './DifficultyManager.ts';
 import { HazardManager, type Hazard } from './HazardManager.ts';
 import { OBSTACLES, ObstacleManager, type Obstacle } from './ObstacleManager.ts';
 import { PHYS, PhysicsController } from './PhysicsController.ts';
+import { StageManager } from './StageManager.ts';
 import { Terrain } from './Terrain.ts';
 import { clamp, Rng, type Dir } from './utils.ts';
 
@@ -22,6 +23,7 @@ export const STEP = 1 / 120;
 export class World {
   readonly physics = new PhysicsController();
   readonly difficulty = new DifficultyManager();
+  readonly stages: StageManager;
   readonly terrain: Terrain;
   readonly obstacles: ObstacleManager;
   readonly items: ItemSchedule;
@@ -37,9 +39,10 @@ export class World {
 
   constructor(seed: number) {
     // Un generador por sistema: tocar los obstáculos no cambia el terreno.
+    this.stages = new StageManager(new Rng(seed ^ 0x6a09e667));
     this.terrain = new Terrain(new Rng(seed), this.difficulty);
-    this.obstacles = new ObstacleManager(new Rng(seed ^ 0x9e3779b9), this.difficulty);
-    this.hazards = new HazardManager(new Rng(seed ^ 0x2545f491), this.difficulty);
+    this.obstacles = new ObstacleManager(new Rng(seed ^ 0x9e3779b9), this.difficulty, this.stages.sceneAt);
+    this.hazards = new HazardManager(new Rng(seed ^ 0x2545f491), this.difficulty, this.stages.sceneAt);
     this.items = new ItemSchedule(new Rng(seed ^ 0x51ed270b));
   }
 

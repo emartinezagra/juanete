@@ -1,4 +1,5 @@
 import { DifficultyManager } from './DifficultyManager.ts';
+import { nearDoor, type Scene } from './StageManager.ts';
 import { Rng } from './utils.ts';
 
 export type ObstacleKind = 'pothole' | 'tile' | 'curb' | 'bump' | 'banana';
@@ -10,10 +11,11 @@ export interface Obstacle {
   /** Hacia dónde empuja: +1 delante (derecha), -1 atrás (izquierda). Siempre visible en el dibujo. */
   dir: 1 | -1;
   hit: boolean;
+  /** Según el escenario, el mismo tropiezo es un bache, un borracho, un cable o una dentadura. */
+  scene: Scene;
 }
 
 export interface ObstacleSpec {
-  name: string;
   width: number;
   /** Impulso angular (rad/s) a velocidad de referencia. */
   kick: number;
@@ -23,11 +25,18 @@ export interface ObstacleSpec {
 }
 
 export const OBSTACLES: Record<ObstacleKind, ObstacleSpec> = {
-  pothole: { name: '¡BACHE!', width: 0.6, kick: 0.42, brake: 0.72, from: 0 },
-  tile: { name: '¡BALDOSA SUELTA!', width: 0.6, kick: 0.46, brake: 0.9, from: 25 },
-  curb: { name: '¡ESCALÓN!', width: 0.5, kick: 0.58, brake: 0.55, from: 36 },
-  bump: { name: '¡RAÍCES!', width: 0.7, kick: 0.5, brake: 0.6, from: 48 },
-  banana: { name: '¡PLÁTANO!', width: 0.45, kick: 0.72, brake: 1.15, from: 60 },
+  pothole: { width: 0.6, kick: 0.42, brake: 0.72, from: 0 },
+  tile: { width: 0.6, kick: 0.46, brake: 0.9, from: 25 },
+  curb: { width: 0.5, kick: 0.58, brake: 0.55, from: 36 },
+  bump: { width: 0.7, kick: 0.5, brake: 0.6, from: 48 },
+  banana: { width: 0.45, kick: 0.72, brake: 1.15, from: 60 },
+};
+
+export const OBSTACLE_NAMES: Record<Scene, Record<ObstacleKind, string>> = {
+  street: { pothole: '¡BACHE!', tile: '¡BALDOSA SUELTA!', curb: '¡ESCALÓN!', bump: '¡RAÍCES!', banana: '¡PLÁTANO!' },
+  bar: { pothole: '¡UNO DURMIENDO!', tile: '¡CERVEZA!', curb: '¡TABURETE!', bump: '¡BOTELLAS!', banana: '¡GAMBAS!' },
+  concert: { pothole: '¡CABLES!', tile: '¡CUBATA!', curb: '¡ALTAVOZ!', bump: '¡FAN DESMAYADO!', banana: '¡PÚA!' },
+  clinic: { pothole: '¡DENTADURA!', tile: '¡PASTA DE DIENTES!', curb: '¡MALETÍN!', bump: '¡MANGUERA!', banana: '¡ENJUAGUE!' },
 };
 
 const ORDER: ObstacleKind[] = ['pothole', 'tile', 'curb', 'bump', 'banana'];
@@ -39,8 +48,10 @@ export class ObstacleManager {
   private introduced = 0;
   private rng: Rng;
   private diff: DifficultyManager;
+  private sceneAt: (x: number) => Scene;
 
-  constructor(rng: Rng, diff: DifficultyManager) {
+  constructor(rng: Rng, diff: DifficultyManager, sceneAt: (x: number) => Scene = () => 'street') {
+    this.sceneAt = sceneAt;
     this.rng = rng;
     this.diff = diff;
   }
@@ -52,6 +63,8 @@ export class ObstacleManager {
 
   private spawn() {
     const { rng } = this;
+    const door = nearDoor(this.nextX);
+    if (door) this.nextX = door + 4 + rng.range(0, 2);
     const d = this.diff.at(this.nextX);
     // Cada tipo nuevo se estrena en solitario; después se mezclan.
     const next = ORDER[this.introduced];
@@ -73,8 +86,9 @@ export class ObstacleManager {
   }
 
   add(kind: ObstacleKind, x: number) {
+    if (nearDoor(x)) return;
     const dir = kind === 'banana' ? -1 : kind === 'tile' ? this.rng.sign() : 1;
-    this.list.push({ kind, x, width: OBSTACLES[kind].width, dir, hit: false });
+    this.list.push({ kind, x, width: OBSTACLES[kind].width, dir, hit: false, scene: this.sceneAt(x) });
   }
 
   /** Un pie acaba de apoyarse en footX: ¿ha pisado algo? */

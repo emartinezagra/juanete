@@ -1,3 +1,4 @@
+import type { Scene } from './StageManager.ts';
 import type { ItemKind } from './CarriedItems.ts';
 import type { DropSkin, Hazard, HazardKind } from './HazardManager.ts';
 import type { ObstacleKind } from './ObstacleManager.ts';
@@ -14,6 +15,10 @@ export const HIT: Record<Exclude<HazardKind, 'drop'> | DropSkin, string[]> = {
   ham: ['¡Me ha dado un jamón! ¡Un JAMÓN!', '¡Al menos que sea ibérico!'],
   ball: ['¡Niño! ¡Que te lo pincho!', '¡Falta, árbitro!'],
   pigeon: ['¡Fuera, bicho, que no soy una estatua!', '¡Que me picotea el flequillo!'],
+  beer: ['¡Eh, que esa ronda no la pago!', '¡Y encima sin alcohol!'],
+  guitar: ['¡El solo era sin guitarrazo!', '¡Buah, temazo!'],
+  tooth: ['¡Me ha mordido el cráneo!', '¡Esa muela tiene caries!'],
+  brush: ['¡Tres veces al día, pero no así!', '¡Cepillado capilar!'],
   gust: ['¡Que me vuelo, que me vuelo!', '¡Mi bata! ¡Que hace vela!'],
 };
 export const hazardKey = (h: Hazard) => (h.kind === 'drop' ? h.skin : h.kind);
@@ -44,6 +49,20 @@ export const ITEM: Record<ItemKind, string[]> = {
   twobags: ['¡Un solo viaje, por orgullo!'],
 };
 
+/** Lo que dice mientras pasea por cada escenario. */
+export const SCENE_IDLE: Record<Scene, string[]> = {
+  street: IDLE,
+  bar: ['¡No pienso pagar, pagar por entrar en tu mierda de bar!', 'Bailando con mis amigos pierdo el control...', 'Aquí el que anda recto soy yo.', 'Una copa y me voy. Bueno, me caigo.', 'Paco, ponme una silla. Para beber no: para sentarme.'],
+  concert: ['¡Esta me la sé! ¡La, la, laaa!', 'Yo no salto. Yo es que tropiezo con ritmo.', '¡Otra, otra! ¡Otra operación no!', '¿Hay pogo? Que alguien pare el pogo.', 'Bailando con mis amigos pierdo el control...'],
+  clinic: ['Esto con un Invisalign se arregla.', '¡Abra la boca! Perdón, es la costumbre.', 'Llego tarde a mi propia consulta.', '¿Quién ha pedido hora para los pies?', 'Cuando Gabino vino al mundo...'],
+};
+/** Tropiezos de cada escenario (los de la calle están en TRIP). */
+export const SCENE_TRIP: Record<Exclude<Scene, 'street'>, Record<ObstacleKind, string[]>> = {
+  bar: { pothole: ['¡Perdone, caballero! Siga durmiendo.'], tile: ['¡Qué desperdicio de cerveza!'], curb: ['¡El taburete también va pedo!'], bump: ['¡Paco, recoge los cascos!'], banana: ['¡Estas gambas están vivas!'] },
+  concert: { pothole: ['¡He desenchufado al bajista!'], tile: ['¡Doce euros de cubata al suelo!'], curb: ['¡SUBE EL... AY!'], bump: ['¡Señorita, que el cantante está allí!'], banana: ['¡He pisado una púa! ¡En los puntos!'] },
+  clinic: { pothole: ['¡Me ha mordido la dentadura de don Julián!'], tile: ['¡Con flúor y con mala leche!'], curb: ['¡Mi maletín! ¡Mis alicates!'], bump: ['¡El aspirador de babas, no!'], banana: ['¡Enjuáguese! ¡Digo, socorro!'] },
+};
+
 const FALL = [
   'Juanete ha durado menos que un yogur fuera de la nevera.',
   'La Seguridad Social acaba de recibir una notificación.',
@@ -71,6 +90,11 @@ const FALL_TRIP: Record<ObstacleKind, string> = {
   bump: 'Derrotado por un árbol que ni se ha movido.',
   banana: 'Un plátano. En pleno siglo XXI. Un plátano.',
 };
+const FALL_SCENE: Record<Exclude<Scene, 'street'>, Record<ObstacleKind, string>> = {
+  bar: { pothole: 'Ahora hay dos durmiendo en el suelo del bar.', tile: 'Resbalón con espuma. Bien tirada, eso sí.', curb: 'Derrotado por un taburete que ya estaba en el suelo.', bump: 'Pleno de botellas. Lástima que no sea una bolera.', banana: 'Una de gambas y una de Juanete, para compartir.' },
+  concert: { pothole: 'Se ha ido la luz del concierto. Adivina quién ha sido.', tile: 'Doce euros de cubata y otros doce de tintorería.', curb: 'Ha caído a 120 decibelios.', bump: 'Dos desmayados. Uno por el cantante.', banana: 'Una púa. El rock ha muerto, y Juanete casi.' },
+  clinic: { pothole: 'Mordido por una dentadura sin dueño. En su propia clínica.', tile: 'Aliento fresco, dignidad cero.', curb: 'Tropezó con su propio maletín. Profesional hasta el final.', bump: 'La manguera sigue en paradero desconocido.', banana: 'Se ha enjuagado entero.' },
+};
 const FALL_ITEM: Record<ItemKind, string> = {
   bag: 'La compra ha sobrevivido. Juanete, no.',
   bread: 'El pan, crujiente. Juanete, también.',
@@ -86,14 +110,18 @@ const FALL_HAZARD: Record<keyof typeof HIT, string> = {
   ham: 'Abatido por un jamón. Hay formas peores de irse.',
   ball: 'Gol. Por toda la escuadra de Juanete.',
   pigeon: 'La paloma está bien. Gracias por preguntar.',
+  beer: 'Una caña en la cabeza. La casa invita a hielo.',
+  guitar: 'El guitarrista ha roto la guitarra. Contra quien no debía.',
+  tooth: 'Noqueado por una muela del juicio. Del suyo, ninguno.',
+  brush: 'Cepillado y listo para dormir.',
   gust: 'Se lo ha llevado el viento. Y no es una película.',
 };
 
 /** Comentario de la caída: primero la causa concreta y, si no hay, algo según la distancia. */
-export function fallComment(o: { meters: number; trip: ObstacleKind | null; hazard: Hazard | null; item: ItemKind | null; rnd: number }): string {
+export function fallComment(o: { meters: number; trip: ObstacleKind | null; scene: Scene; hazard: Hazard | null; item: ItemKind | null; rnd: number }): string {
   const pick = (a: string[]) => a[Math.floor(o.rnd * a.length) % a.length];
   if (o.hazard) return FALL_HAZARD[hazardKey(o.hazard)];
-  if (o.trip) return FALL_TRIP[o.trip];
+  if (o.trip) return o.scene === 'street' ? FALL_TRIP[o.trip] : FALL_SCENE[o.scene][o.trip];
   if (o.item && o.rnd < 0.7) return FALL_ITEM[o.item];
   if (o.meters < 12) return pick(FALL_SHORT);
   if (o.meters >= 100) return pick(FALL_LONG);

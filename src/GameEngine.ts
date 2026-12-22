@@ -2,7 +2,6 @@ import { AnimationController } from './AnimationController.ts';
 import { AudioManager } from './AudioManager.ts';
 import { ITEMS, type ItemKind } from './CarriedItems.ts';
 import { ChallengeManager } from './ChallengeManager.ts';
-import { PHASES } from './DifficultyManager.ts';
 import { ellipse, type Ctx } from './draw.ts';
 import { drawPigeon } from './hazardArt.ts';
 import { InputController } from './InputController.ts';
@@ -13,6 +12,7 @@ import * as say from './phrases.ts';
 import { PHYS } from './PhysicsController.ts';
 import { obstacleLabel, Scenery, type Marker } from './Scenery.ts';
 import { safeStorage, ScoreManager } from './ScoreManager.ts';
+import { SCENES, STAGE_LENGTH, stageIndex } from './StageManager.ts';
 import { UIController } from './UIController.ts';
 import { clamp, damp, type Dir } from './utils.ts';
 import { STEP, World, type WorldEvent } from './World.ts';
@@ -45,7 +45,7 @@ export class GameEngine {
   private slowFrames = 0;
   private nextTalk = 0;
   private wasDanger = 0;
-  private phase = 0;
+  private stage = 0;
   private lastItem: ItemKind | null = null;
   private seenObstacles: Partial<Record<ObstacleKind, number>> = {};
   private markers: Marker[] = [];
@@ -102,7 +102,8 @@ export class GameEngine {
     this.anim = new AnimationController();
     this.fx.clear();
     this.acc = 0;
-    this.phase = 0;
+    this.stage = 0;
+    this.ui.stage(0, SCENES.street.short);
     this.lastItem = null;
     this.wasDanger = 0;
     this.pendingTalk = '';
@@ -221,7 +222,7 @@ export class GameEngine {
         navigator.vibrate?.(25);
         const k = e.obstacle.kind;
         this.seenObstacles[k] = (this.seenObstacles[k] ?? 0) + 1;
-        this.scare(say.TRIP[k]);
+        this.scare(e.obstacle.scene === 'street' ? say.TRIP[k] : say.SCENE_TRIP[e.obstacle.scene][k]);
         break;
       }
       case 'warn': {
@@ -308,6 +309,7 @@ export class GameEngine {
     const p = this.world.physics;
     const lean = Math.abs(p.theta);
     this.ui.meters(ScoreManager.meters(this.world.distance), this.challenge.target);
+    this.ui.stageProgress((this.world.distance % STAGE_LENGTH) / STAGE_LENGTH);
     this.audio.wobble(clamp((lean - 0.35) / 0.5, 0, 1));
     this.audio.tension(clamp(p.x / 200 + lean * 0.5, 0, 1));
 
@@ -318,16 +320,22 @@ export class GameEngine {
     } else if (this.wasDanger && lean < 0.15) {
       if (this.now - this.wasDanger < 2.5) { this.anim.cheer(this.world.time); this.talk(pick(say.SAVED), 1.7); }
       this.wasDanger = 0;
-    } else if (this.now > this.nextTalk + 1.5) { const s = pick(say.IDLE); this.talk(s, 1.6 + s.length * 0.035); }
+    } else if (this.now > this.nextTalk + 1.5) { const s = pick(say.SCENE_IDLE[this.world.stages.at(this.stage)]); this.talk(s, 1.6 + s.length * 0.035); }
 
     // Ayuda visual en las primeras partidas: qué botón toca
     const learning = this.score.plays < 3 && p.x < 22;
     this.ui.suggest(learning && lean > 0.1 ? (p.theta > 0 ? -1 : 1) : 0);
 
-    if (PHASES[this.phase] && p.x >= PHASES[this.phase].from) {
-      const f = PHASES[this.phase++];
-      // Un encargo recién entregado tiene prioridad sobre el aviso de fase.
-      if (!this.world.items.current || this.world.items.current.age > 2) { this.ui.announce(f.title, f.sub, 1900); this.audio.phase(); }
+    const i = stageIndex(this.world.distance);
+    if (i > this.stage) {
+      this.stage = i;
+      const sc = SCENES[this.world.stages.at(i)];
+      this.seenObstacles = {}; // en cada sitio se vuelven a presentar los obstáculos con su nombre
+      this.ui.stage(i, sc.short);
+      this.ui.announce(sc.title, sc.sub, 2300, 'stage');
+      this.audio.phase();
+      this.anim.cheer(this.world.time);
+      this.fx.confetti(p.x + 0.3, -this.world.terrain.height(p.x) - 2.2);
     }
     for (const m of this.markers) {
       // El reto se supera pasando al metro siguiente, igual que en la puntuación.
@@ -352,10 +360,12 @@ export class GameEngine {
     this.shareText = this.challenge.message(input);
 
     this.ui.result({
+      parts: w.stages.breakdown(meters).map((q) => `${SCENES[q.scene].short.replace(/^\S+ /, '')} ${q.meters}`),
       meters, isRecord, best: this.score.best,
       comment: say.fallComment({
         meters, item: this.lastItem, rnd: Math.random(),
         hazard: w.lastHitAt > w.lastTripAt && w.lastHitAt > w.time - 1.35 - 2.5 ? w.lastHit : null,
+        scene: w.stages.sceneAt(w.physics.x),
         trip: w.lastTrip && w.lastTripAt > w.time - 1.35 - 2 ? w.lastTrip.kind : null,
       }),
       outcome: this.challenge.outcome(meters),
@@ -376,8 +386,7 @@ export class GameEngine {
     const p = w.physics;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (s.shake > 0.3) c.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
-    s.drawBack(c, w, this.now);
-    s.drawStreet(c, w, this.markers);
+    s.draw(c, w, this.markers, this.now);
 
     // En pausa dt = 0 y se conserva la última pose.
     const pose = dt > 0 || !this.anim.pose ? this.anim.update(Math.max(dt, 1e-4), w, this.ui.talking(this.now)) : this.anim.pose;

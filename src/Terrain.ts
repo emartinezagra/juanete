@@ -1,4 +1,5 @@
 import { DifficultyManager } from './DifficultyManager.ts';
+import { nearDoor, STAGE_LENGTH } from './StageManager.ts';
 import { clamp, Rng } from './utils.ts';
 
 export type SegmentKind = 'slope' | 'curve' | 'both';
@@ -68,14 +69,19 @@ export class Terrain {
   }
 
   private addSegment() {
+    const { rng } = this;
+    const len = rng.range(6, 10);
+    // Ningún tramo cruza una puerta: el suelo es llano al cambiar de escenario.
+    const behind = nearDoor(this.nextX, 0, 3);
+    if (behind) this.nextX = behind + 3;
+    const door = Math.ceil(this.nextX / STAGE_LENGTH) * STAGE_LENGTH;
+    if (this.nextX + len > door - 1.5) this.nextX = door + 3;
     const x0 = this.nextX;
     const d = this.diff.at(x0);
-    const { rng } = this;
     const roll = rng.next();
     const kind: SegmentKind = this.segments.length === 0 ? 'curve'
       : this.segments.length === 1 ? 'slope'
         : x0 > 120 && roll < 0.3 ? 'both' : roll < 0.62 ? 'slope' : 'curve';
-    const len = rng.range(6, 10);
     // Alternar el sentido evita que el camino se vaya de la pantalla; a veces repite para sorprender.
     const alt = (last: number) => (last === 0 ? rng.sign() : rng.next() < 0.75 ? -Math.sign(last) : Math.sign(last));
     const seg: Segment = { x0, x1: x0 + len, kind, slope: 0, curve: 0 };

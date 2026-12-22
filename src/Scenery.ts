@@ -1,10 +1,12 @@
 import type { Obstacle } from './ObstacleManager.ts';
-import { OBSTACLES } from './ObstacleManager.ts';
-import { DROP_FALL, HAZARDS } from './HazardManager.ts';
+import { OBSTACLE_NAMES } from './ObstacleManager.ts';
+import { BACKDROPS, backdrop, door, lights, prop, sceneBall, sceneObstacle, THEMES } from './sceneArt.ts';
+import { nearDoor, STAGE_LENGTH, stageIndex, type Scene } from './StageManager.ts';
+import { DROP_FALL, HAZARD_LABELS } from './HazardManager.ts';
 import { drawBall, drawDrop } from './hazardArt.ts';
 import type { World } from './World.ts';
 import { ellipse, INK, inked, poly, rrect, text, type Ctx } from './draw.ts';
-import { clamp, damp, lerp } from './utils.ts';
+import { clamp, damp } from './utils.ts';
 
 const FAR = -0.34;   // borde de la acera pegado al seto
 const NEAR = 0.3;    // bordillo
@@ -23,15 +25,6 @@ const SHOPS: Shop[] = [
   { name: 'CALZADOS', wall: '#fff0d1', shade: '#efd7a5', awn: ['#8a4b2a', '#fff8e7'], sign: '#8a4b2a', kind: 6 },
 ];
 
-const SKIES: { at: number; top: number[]; bot: number[]; veil: number[] }[] = [
-  { at: 0, top: [69, 190, 232], bot: [255, 240, 199], veil: [255, 240, 199, 0.12] },
-  { at: 90, top: [255, 160, 90], bot: [255, 226, 150], veil: [255, 150, 80, 0.16] },
-  { at: 160, top: [150, 70, 150], bot: [255, 140, 110], veil: [140, 50, 130, 0.3] },
-  { at: 230, top: [28, 26, 82], bot: [92, 70, 150], veil: [24, 20, 80, 0.5] },
-  { at: 340, top: [69, 190, 232], bot: [255, 240, 199], veil: [255, 240, 199, 0.12] },
-];
-const mix = (a: number[], b: number[], t: number) => a.map((v, i) => lerp(v, b[i], t));
-const css = (c: number[]) => (c.length > 3 ? `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${c[3].toFixed(3)})` : `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`);
 const hash = (i: number) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 export interface Marker { x: number; label: string; color: string }
@@ -48,6 +41,7 @@ export class Scenery {
   camD = 0;
   shake = 0;
   private sprites: HTMLCanvasElement[] = [];
+  private indoor: Record<Exclude<Scene, 'street'>, HTMLCanvasElement[]> = { bar: [], concert: [], clinic: [] };
   private spriteKey = '';
   private dots: CanvasPattern | null = null;
 
@@ -65,15 +59,17 @@ export class Scenery {
     const key = `${Math.round(res / 8)}`;
     if (key === this.spriteKey && !force) return;
     this.spriteKey = key;
-    this.sprites = SHOPS.map((s, i) => {
+    const paint = (fn: (c: Ctx) => void) => {
       const cv = document.createElement('canvas');
       cv.width = Math.ceil(SLOT * res);
       cv.height = Math.ceil(5.9 * res);
       const c = cv.getContext('2d')!;
       c.scale(res, res);
-      facade(c, s, i);
+      fn(c);
       return cv;
-    });
+    };
+    this.sprites = SHOPS.map((s, i) => paint((c) => facade(c, s, i)));
+    for (const k of Object.keys(BACKDROPS) as (keyof typeof BACKDROPS)[]) this.indoor[k] = Array.from({ length: BACKDROPS[k] }, (_, i) => paint((c) => backdrop(c, k, i)));
     const d = document.createElement('canvas');
     d.width = d.height = 12;
     const dc = d.getContext('2d')!;
@@ -100,18 +96,56 @@ export class Scenery {
     return this.groundY + (-(w.terrain.height(x) - this.camH) + (d - this.camD * 0.6) * DEPTH_Y + off * (1 + d * 0.15)) * this.ppm;
   }
 
-  drawBack(c: Ctx, w: World, t: number) {
-    const { W, H, ppm } = this;
-    const dist = Math.max(0, w.physics.x);
-    let i = 0;
-    const loop = dist % 340;
-    while (i < SKIES.length - 2 && loop >= SKIES[i + 1].at) i++;
-    const k = clamp((loop - SKIES[i].at) / (SKIES[i + 1].at - SKIES[i].at), 0, 1);
+  /** Pinta cada escenario visible en su trozo de pantalla: al llegar a los 50 m se ve entrar el siguiente. */
+  draw(c: Ctx, w: World, markers: Marker[], t: number) {
+    const left = stageIndex(this.camX - this.anchorX / this.ppm - 0.2);
+    const right = stageIndex(this.camX + (this.W - this.anchorX) / this.ppm + 0.2);
+    for (let i = left; i <= right; i++) {
+      const a = i === left ? -20 : this.sx(i * STAGE_LENGTH);
+      const b = i === right ? this.W + 20 : this.sx((i + 1) * STAGE_LENGTH);
+      c.save();
+      c.beginPath();
+      c.rect(a, -20, b - a, this.H + 40);
+      c.clip();
+      const scene = w.stages.at(i);
+      if (scene === 'street') this.drawTown(c, t); else this.drawIndoors(c, scene, t);
+      this.drawGround(c, w, markers, scene, t);
+      c.restore();
+    }
+    for (let i = left + 1; i <= right; i++) this.at(c, w, i * STAGE_LENGTH, FAR, () => door(c, w.stages.at(i), t));
+  }
+
+  /** Baldosas de fondo con paralaje. */
+  private tiles(c: Ctx, sprites: HTMLCanvasElement[], pick: (slot: number) => number) {
+    const { ppm, W, H } = this;
+    const off = this.camX * PARALLAX;
+    const base = this.groundY - 0.2 * ppm + clamp(this.camH * 0.02, -0.1, 0.1) * ppm;
+    const a = Math.floor((off - this.anchorX / ppm) / SLOT) - 1;
+    const b = Math.ceil((off + (W - this.anchorX) / ppm) / SLOT);
+    for (let s = a; s <= b; s++) {
+      const sp = sprites[pick(s)];
+      if (sp) c.drawImage(sp, this.anchorX + (s * SLOT - off) * ppm, base - 5.9 * ppm, SLOT * ppm + 0.6, 5.9 * ppm);
+    }
+    return { base, H };
+  }
+
+  private drawIndoors(c: Ctx, scene: Exclude<Scene, 'street'>, t: number) {
+    c.fillStyle = scene === 'bar' ? '#b5523b' : scene === 'concert' ? '#1c1145' : '#8fd8d2';
+    c.fillRect(-20, -20, this.W + 40, this.H + 40);
+    const set = this.indoor[scene];
+    const { base } = this.tiles(c, set, (s) => ((s % set.length) + set.length) % set.length);
+    c.fillStyle = THEMES[scene].back;
+    c.fillRect(-20, base, this.W + 40, this.H);
+    if (scene === 'concert') lights(c, this.W, this.H, t);
+  }
+
+  private drawTown(c: Ctx, t: number) {
+    const { W, H } = this;
     const g = c.createLinearGradient(0, 0, 0, this.groundY);
-    g.addColorStop(0, css(mix(SKIES[i].top, SKIES[i + 1].top, k)));
-    g.addColorStop(1, css(mix(SKIES[i].bot, SKIES[i + 1].bot, k)));
+    g.addColorStop(0, '#45bee8');
+    g.addColorStop(1, '#fff0c7');
     c.fillStyle = g;
-    c.fillRect(0, 0, W, this.groundY);
+    c.fillRect(-20, -20, W + 40, this.groundY + 20);
     if (this.dots) { c.fillStyle = this.dots; c.fillRect(0, 0, W, H * 0.4); }
     // Sol de tebeo
     c.save();
@@ -133,25 +167,14 @@ export class Scenery {
       c.closePath();
       inked(c, '#fffdf4', 2.5);
     }
-    // Fachadas con paralaje
-    const off = this.camX * PARALLAX;
-    const base = this.groundY - 0.2 * ppm + clamp(this.camH * 0.02, -0.1, 0.1) * ppm;
-    const a = Math.floor((off - this.anchorX / ppm) / SLOT) - 1;
-    const b = Math.ceil((off + (W - this.anchorX) / ppm) / SLOT);
-    for (let s = a; s <= b; s++) {
-      const x = this.anchorX + (s * SLOT - off) * ppm;
-      const id = (((s * 3 + (s % 2 ? 1 : 0)) % 7) + 7) % 7;
-      const sp = this.sprites[id];
-      if (sp) c.drawImage(sp, x, base - 5.9 * ppm, SLOT * ppm + 0.6, 5.9 * ppm);
-    }
-    c.fillStyle = '#8d8799';
-    c.fillRect(0, base, W, H - base);
-    c.fillStyle = css(mix(SKIES[i].veil, SKIES[i + 1].veil, k));
-    c.fillRect(0, 0, W, H);
+    const { base } = this.tiles(c, this.sprites, (n) => (((n * 3 + (n % 2 ? 1 : 0)) % 7) + 7) % 7);
+    c.fillStyle = THEMES.street.back;
+    c.fillRect(-20, base, W + 40, H);
   }
 
-  drawStreet(c: Ctx, w: World, markers: Marker[]) {
+  private drawGround(c: Ctx, w: World, markers: Marker[], scene: Scene, t: number) {
     const { W, H, ppm } = this;
+    const th = THEMES[scene];
     const x0 = Math.floor(this.camX - this.anchorX / ppm - 0.6);
     const x1 = this.camX + (W - this.anchorX) / ppm + 0.6;
     const DX = 0.2;
@@ -168,18 +191,18 @@ export class Scenery {
     const n = Math.ceil((x1 - x0) / DX);
     for (let j = 0; j <= n; j++) {
       const x = x0 + j * DX;
-      c.lineTo(this.sx(x), this.sy(w, x, FAR - 0.5) + Math.sin(x * 9) * 0.03 * ppm + Math.sin(x * 23) * 0.02 * ppm);
+      c.lineTo(this.sx(x), this.sy(w, x, FAR - 0.5) + (th.wavy ? Math.sin(x * 9) * 0.03 + Math.sin(x * 23) * 0.02 : 0) * ppm);
     }
     c.lineTo(this.sx(x1), H);
     c.closePath();
-    inked(c, '#2f9e5b', 3);
+    inked(c, th.hedge, 3);
     c.beginPath(); line(FAR - 0.2); c.lineTo(this.sx(x1), H); c.lineTo(this.sx(x0), H); c.closePath();
-    inked(c, '#f0dfc4', 3);
+    inked(c, th.wall, 3);
     // Acera
     c.beginPath(); line(FAR); line(NEAR, true); c.closePath();
-    inked(c, '#ffe9c4', 3);
+    inked(c, th.floor, 3);
     // Juntas de baldosa
-    c.strokeStyle = 'rgba(150,105,70,.38)';
+    c.strokeStyle = th.joint;
     c.lineWidth = 2;
     c.beginPath();
     for (let x = Math.floor(x0 / 0.55) * 0.55; x < x1; x += 0.55) {
@@ -198,12 +221,12 @@ export class Scenery {
       c.lineTo(this.sx(x + 0.5), this.sy(w, x + 0.5, NEAR + 0.16));
       c.lineTo(this.sx(x), this.sy(w, x, NEAR + 0.16));
       c.closePath();
-      inked(c, cu > 0.1 ? (red ? '#e63946' : '#fff') : red ? '#cfc6d6' : '#bdb2c8', 2.5);
+      inked(c, cu > 0.1 ? (red ? '#e63946' : '#fff') : th.kerb[red ? 0 : 1], 2.5);
     }
     // Calzada
     c.beginPath(); line(NEAR + 0.16); c.lineTo(this.sx(x1), H + 4); c.lineTo(this.sx(x0), H + 4); c.closePath();
-    inked(c, '#5b5470', 3);
-    c.fillStyle = '#fff3dc';
+    inked(c, th.road, 3);
+    c.fillStyle = th.dash;
     for (let x = Math.floor(x0 / 1.6) * 1.6; x < x1; x += 1.6) {
       const y = this.sy(w, x, 1.02);
       const y2 = this.sy(w, x + 0.8, 1.02);
@@ -211,14 +234,22 @@ export class Scenery {
     }
 
     // Todo lo que va «de pie» en la acera
-    for (let m = Math.max(10, Math.ceil(x0 / 10) * 10); m < x1; m += 10) this.at(c, w, m, NEAR - 0.09, () => text(c, `${m} m`, 0, 0, 0.17, 'rgba(120,70,60,.6)'), true);
-    for (let s = Math.floor(x0 / 4.4); s * 4.4 < x1; s++) this.at(c, w, s * 4.4 + 2 + hash(s) * 1.2, FAR, () => furniture(c, s));
+    for (let m = Math.max(10, Math.ceil(x0 / 10) * 10); m < x1; m += 10) this.at(c, w, m, NEAR - 0.09, () => text(c, `${m} m`, 0, 0, 0.17, scene === 'concert' ? 'rgba(255,255,255,.75)' : 'rgba(100,55,50,.65)'), true);
+    for (let s = Math.floor(x0 / th.props) - 1; s * th.props < x1; s++) {
+      const px = s * th.props + (scene === 'street' ? 2 + hash(s) * 1.2 : hash(s) * th.props * 0.35);
+      if (nearDoor(px, 0.7, 0.7)) continue; // no tapar la puerta
+      this.at(c, w, px, FAR, () => (scene === 'street' ? furniture(c, s) : prop(c, scene, s, t)));
+    }
     w.terrain.segments.forEach((g, idx) => {
       if (g.x0 - 0.7 < x0 || g.x0 - 0.7 > x1) return;
       this.at(c, w, g.x0 - 0.7, FAR, () => roadSign(c, g.slope, g.curve, idx < 4));
     });
     for (const m of markers) if (m.x > x0 - 1 && m.x < x1 + 1) this.at(c, w, m.x, FAR + 0.05, () => flag(c, m));
-    for (const o of w.obstacles.list) if (o.x > x0 - 0.5 && o.x < x1 + 0.5) this.at(c, w, o.x, 0, () => obstacle(c, o, w.time - (o === w.lastTrip ? w.lastTripAt : -99)), true);
+    for (const o of w.obstacles.list) {
+      if (o.x < x0 - 0.5 || o.x > x1 + 0.5) continue;
+      const since = w.time - (o === w.lastTrip ? w.lastTripAt : -99);
+      this.at(c, w, o.x, 0, () => { if (!sceneObstacle(c, o.scene, o.kind, o.dir, t, since)) obstacle(c, o, since); }, true);
+    }
   }
 
   /** Sustos que no van pegados al cuerpo: lo que cae, el balón y el viento. */
@@ -251,7 +282,7 @@ export class Scenery {
         c.translate(s, after < 0 ? -1.05 - Math.abs(Math.sin(after * 6)) * 0.55 : -1.05 - after * 2.4 + after * after * 6);
         c.rotate(t * 11 * h.dir);
         c.scale(1.2, 1.2);
-        drawBall(c);
+        if (!sceneBall(c, h.scene)) drawBall(c);
       });
     } else if (h.kind === 'gust' && after < h.hold) {
       const a = clamp(after < 0 ? 0.35 : Math.sin((after / h.hold) * Math.PI), 0, 1);
@@ -270,7 +301,7 @@ export class Scenery {
       c.restore();
     }
     if (after < 0) {
-      const { label } = HAZARDS[h.kind];
+      const label = HAZARD_LABELS[h.scene][h.kind];
       const s = h.kind === 'drop' ? `▲ ${label} ▲` : h.dir > 0 ? `${label} ►` : `◄ ${label}`;
       c.save();
       c.translate(this.W / 2, this.baseY + 0.66 * this.ppm);
@@ -507,10 +538,10 @@ function obstacle(c: Ctx, o: Obstacle, since: number) {
 /** Aviso flotante sobre el próximo obstáculo: nombre y hacia dónde te tira. maxX: borde visible, en metros. */
 export function obstacleLabel(c: Ctx, o: Obstacle, t: number, full: boolean, maxX: number) {
   const y = -0.62 + Math.sin(t * 7) * 0.03;
-  const half = full ? (OBSTACLES[o.kind].name.length + 2) * 0.0575 + 0.12 : 0.18;
+  const half = full ? (OBSTACLE_NAMES[o.scene][o.kind].length + 2) * 0.0575 + 0.12 : 0.18;
   c.translate(Math.min(0, maxX - half), 0);
   const arrow = o.dir > 0 ? '►' : '◄';
   // El nombre va en la calzada, donde no tapa a nadie.
-  if (full) chip(c, 0.66, o.dir > 0 ? `${OBSTACLES[o.kind].name} ${arrow}` : `${arrow} ${OBSTACLES[o.kind].name}`);
+  if (full) chip(c, 0.66, o.dir > 0 ? `${OBSTACLE_NAMES[o.scene][o.kind]} ${arrow}` : `${arrow} ${OBSTACLE_NAMES[o.scene][o.kind]}`);
   else { ellipse(c, 0, y, 0.14, 0.14); inked(c, '#ffe14d', 0.03); text(c, arrow, 0, y + 0.01, 0.15, INK); }
 }

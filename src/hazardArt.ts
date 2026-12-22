@@ -1,9 +1,14 @@
 import { ellipse, INK, inked, poly, rrect, type Ctx } from './draw.ts';
+import { drawBeer, drawBrush, drawGuitar, drawTooth } from './sceneArt.ts';
 import type { DropSkin } from './HazardManager.ts';
 
 /** Lo que tiran los vecinos. Centrado en el origen, en metros. */
 export function drawDrop(c: Ctx, skin: DropSkin) {
-  if (skin === 'pot') {
+  if (skin === 'beer') drawBeer(c);
+  else if (skin === 'guitar') drawGuitar(c);
+  else if (skin === 'tooth') drawTooth(c);
+  else if (skin === 'brush') drawBrush(c);
+  else if (skin === 'pot') {
     c.strokeStyle = '#2f8f4e'; c.lineWidth = 0.035; c.beginPath(); c.moveTo(0, -0.1); c.lineTo(0, -0.3); c.moveTo(0, -0.14); c.lineTo(-0.11, -0.22); c.stroke();
     for (let i = 0; i < 5; i++) { const a = i * 1.257; ellipse(c, Math.sin(a) * 0.075, -0.33 + Math.cos(a) * 0.075, 0.05, 0.05); inked(c, '#ff5d8f', 0.018); }
     ellipse(c, 0, -0.33, 0.042, 0.042); inked(c, '#ffc42e', 0.018);

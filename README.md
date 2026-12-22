@@ -30,6 +30,12 @@ Los enlaces de reto usan la dirección real de la página. WhatsApp solo hace pu
 `localhost`, una IP de casa o el archivo suelto saldrán como texto (el juego lo avisa). Si compilas con `SITE_URL`,
 también las pruebas en local compartirán ya el enlace público.
 
+## Escenarios
+
+Se empieza en la calle y cada 50 m se cruza una puerta a otro sitio (bar, concierto o clínica dental, al azar y sin repetir
+seguido). Cada nivel es más rápido y más inestable. La duración y los textos están en `src/StageManager.ts`; los nombres de
+los obstáculos, en `src/ObstacleManager.ts`; las frases de cada sitio, en `src/phrases.ts` (`SCENE_IDLE`, `SCENE_TRIP`, `FALL_SCENE`).
+
 ## Música
 
 La polca de circo es original y se sintetiza en directo (`src/MusicPlayer.ts`). Para usar una pista propia, guárdala como
@@ -57,6 +63,7 @@ npm run single     # juanete-prueba.html, todo en un archivo (tras npm run build
 | `DifficultyManager` | La curva de dificultad según los metros. **Aquí se ajusta casi todo** |
 | `Terrain` / `ObstacleManager` | Cuestas y curvas / baches, baldosas, escalones, raíces y plátanos |
 | `HazardManager` / `hazardArt` | Sustos: macetas, zapatillas, jamones, balones, palomas y viento / su dibujo |
+| `StageManager` / `sceneArt` | Orden de escenarios y suma de metros / fondos, gente y obstáculos de cada uno |
 | `CarriedItems` | Objetos con masa y péndulo propios que tiran del cuerpo |
 | `AnimationController` / `JuaneteCharacter` | Convierte la física en pose / la dibuja |
 | `Scenery`, `Particles`, `itemArt`, `draw` | Dibujo vectorial |

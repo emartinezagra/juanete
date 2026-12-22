@@ -185,6 +185,31 @@ await check('la música y el trombón triste suenan sin saturar y se callan; no 
   assert.equal(r.habla, false);
 });
 
+await check('la barra llega a 50 m, cambia de escenario y los metros se suman', 'iPhone SE', async (p) => {
+  await p.goto(`${base}?debug&challenge=127`);
+  await p.tap('#btn-start');
+  assert.equal(await p.textContent('#stage-label'), 'Nivel 1 · La calle');
+  const run = (x) => p.evaluate((x) => { const w = juanete.world; juanete.autopilot = () => 0; for (let i = 0; i < 1e5 && w.physics.x < x; i++) { w.physics.theta = 0; w.physics.omega = 0; for (const e of w.step(0)) juanete.handle(e); } }, x);
+  const fill = () => p.evaluate(() => new DOMMatrix(getComputedStyle(document.getElementById('stage-fill')).transform).a);
+  await run(45); await p.waitForTimeout(100);
+  assert.ok((await fill()) > 0.88);
+  const seen = [];
+  for (const x of [50.5, 100.5, 150.5]) {
+    await run(x); await p.waitForTimeout(150);
+    assert.ok((await fill()) < 0.1, 'la barra vuelve a empezar');
+    seen.push((await p.textContent('#stage-label')).split(' · ')[1]);
+  }
+  assert.deepEqual([...seen].sort(), ['El bar', 'El concierto', 'La clínica']);
+  await run(162);
+  await p.evaluate(() => { juanete.autopilot = () => 1; juanete.world.physics.theta = 1.1; });
+  await over(p); await p.waitForTimeout(1100);
+  const sum = await p.textContent('#over-sum');
+  assert.equal(sum.match(/\d+/g).reduce((a, b) => a + Number(b), 0), Number(await p.textContent('#over-m')), sum);
+  const badge = await p.locator('#over-badge').boundingBox(); const act = await p.locator('#over-actions').boundingBox();
+  assert.ok(badge.y + badge.height <= act.y + 2, 'los resultados se pisan');
+  await p.screenshot({ path: 'tests/shots/suma.png' });
+});
+
 await check('teclado: espacio para empezar, flechas para corregir', 'Desktop Chrome', async (p) => {
   await p.goto(`${base}?debug`);
   await p.keyboard.press('Space');
@@ -200,8 +225,9 @@ await check('rendimiento con CPU de gama baja (x4 más lenta)', 'Pixel 7', async
   const cdp = await p.context().newCDPSession(p);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await p.tap('#btn-start');
+  await p.evaluate(() => { const w = juanete.world; w.stages.order = ['street', 'concert', 'bar', 'clinic']; w.physics.x = 60; juanete.scenery.follow(w, 0.016, true); });
   const r = await p.evaluate(() => {
-    // Coste de JS por frame: simulación + órdenes de dibujo (la rasterización depende de la GPU del móvil).
+    // En el concierto, el escenario con más gente. Coste de JS por frame: simulación + órdenes de dibujo (la rasterización depende de la GPU del móvil).
     const f = juanete; let t = 0; const ts = [];
     f.autopilot = (w) => { const e = w.physics.theta + w.physics.omega * 0.45; return Math.abs(e) < 0.05 ? 0 : e > 0 ? -1 : 1; };
     for (let i = 0; i < 300; i++) { const a = performance.now(); f.world.step(f.autopilot(f.world)); f.world.step(f.autopilot(f.world)); f.render(1 / 60); ts.push(performance.now() - a); t++; }
