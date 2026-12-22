@@ -23,6 +23,6 @@ for (const x of [22.5, 34, 45, 58, 70, 90, 118, 130]) { console.log(x, await ski
 await pg.evaluate(() => { juanete.autopilot = (w) => (w.physics.theta > 0.45 ? 0 : 1); });
 await pg.waitForTimeout(550); await shot(`${n++}-peligro`);
 await pg.waitForTimeout(700); await shot(`${n++}-cae`);
-await pg.waitForSelector('[data-screen=over]'); await pg.waitForTimeout(1200); await shot(`${n++}-fin`);
+await pg.waitForSelector('[data-screen=over], [data-screen=record]'); await pg.waitForTimeout(500); if (await pg.isVisible('#btn-name-skip')) await pg.click('#btn-name-skip'); await pg.waitForTimeout(1200); await shot(`${n++}-fin`);
 console.log(decodeURIComponent(await pg.getAttribute('#btn-share', 'href')));
 await b.close(); await srv.close(); process.exit(0);

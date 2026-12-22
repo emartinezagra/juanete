@@ -14,7 +14,7 @@ import { PHYS } from './PhysicsController.ts';
 import { obstacleLabel, Scenery, type Marker } from './Scenery.ts';
 import { safeStorage, ScoreManager } from './ScoreManager.ts';
 import { SCENES, stageIndex, stageLength, stageStart } from './StageManager.ts';
-import { UIController } from './UIController.ts';
+import { UIController, type ResultView } from './UIController.ts';
 import { clamp, damp, type Dir } from './utils.ts';
 import { STEP, World, type WorldEvent } from './World.ts';
 
@@ -51,7 +51,7 @@ export class GameEngine {
   private seenObstacles: Partial<Record<ObstacleKind, number>> = {};
   private markers: Marker[] = [];
   private passed = new Set<Marker>();
-  private shareText = '';
+  private showResult: (publish: boolean) => void = () => {};
   private panelTop = 0;
   private online: OnlineManager;
   private lastMeters = 0;
@@ -71,7 +71,6 @@ export class GameEngine {
     this.online = new OnlineManager(!this.challenge.privateLink && location.protocol === 'https:' && !new URLSearchParams(location.search).has('debug'));
     this.online.visit(this.challenge.target !== null);
     this.score.friends(this.challenge.group);
-    this.ui.setName(this.score.name);
     this.ctx = this.ui.canvas.getContext('2d', { alpha: false })!;
     this.input = new InputController(this.ui.touch);
     this.input.onChange = (d) => { this.ui.pressed(d); if (d) this.audio.unlock(); };
@@ -86,15 +85,13 @@ export class GameEngine {
       retry: () => this.start(),
       resume: () => this.resume(),
       mute: () => this.ui.setMuted(!this.audio.toggle()),
-      copy: () => this.copy(),
       share: () => this.online.shared(),
       rank: () => { this.back = this.state === 'over' ? 'over' : 'start'; this.world50 = null; this.ui.worldTab(false); void this.showRanking(false); this.ui.screen('rank'); },
       closeRank: () => this.ui.screen(this.back),
       tab: (world) => void this.showRanking(world),
-      name: (v, done) => {
-        this.score.name = v;
-        this.refreshShare();
-        if (done) { this.ui.setName(this.score.name); void this.sendScore(); }
+      name: (v) => {
+        if (v !== null) this.score.name = v;
+        this.showResult(v !== null);
       },
     });
     window.addEventListener('resize', () => this.resize());
@@ -142,6 +139,7 @@ export class GameEngine {
   }
 
   private action() {
+    if (this.ui.current === 'record') return;
     if (this.ui.current === 'rank') { this.ui.screen(this.back); return; }
     if (this.state === 'menu') this.start();
     else if (this.state === 'paused') this.resume();
@@ -164,10 +162,9 @@ export class GameEngine {
     this.ui.screen('play');
   }
 
-  /** Mensaje y enlace al día con la última marca y el nombre escrito. */
+  /** Enlace de WhatsApp al día con la última marca y el nombre escrito. */
   private refreshShare() {
     const input = { meters: this.lastMeters, itemShare: this.lastItem ? ITEMS[this.lastItem].share : null, name: this.score.name };
-    this.shareText = this.challenge.message(input);
     this.ui.setShare(this.challenge.whatsappLink(input));
   }
 
@@ -193,10 +190,6 @@ export class GameEngine {
     const list = await this.world50;
     if (this.ui.current !== 'rank') return;
     this.ui.ranking(list ?? [], { me, world, empty: list ? 'Nadie todavía. ¡Estrénalo tú!' : 'Ahora mismo no se puede consultar.', note: me ? '' : 'Pon tu nombre al terminar una partida para salir aquí.' });
-  }
-
-  private async copy() {
-    try { await navigator.clipboard.writeText(this.shareText); return true; } catch { return false; }
   }
 
   private newWorld() { return new World((Math.random() * 2 ** 32) >>> 0); }
@@ -408,10 +401,8 @@ export class GameEngine {
     this.ui.setBest(this.score.best);
     const w = this.world;
     this.lastMeters = meters;
-    this.refreshShare();
-    void this.sendScore();
 
-    this.ui.result({
+    const view: ResultView = {
       parts: w.stages.breakdown(meters).map((q) => `${SCENES[q.scene].short.replace(/^\S+ /, '')} ${q.meters}`),
       meters, isRecord, best: this.score.best,
       comment: say.fallComment({
@@ -422,8 +413,15 @@ export class GameEngine {
       }),
       outcome: this.challenge.outcome(meters),
       target: this.challenge.target,
-    });
-    this.panelTop = this.ui.panelTop;
+    };
+    this.showResult = (publish) => {
+      this.overAt = this.now;
+      this.refreshShare();
+      this.ui.result(view);
+      this.panelTop = this.ui.panelTop;
+      if (publish) void this.sendScore();
+    };
+    if (isRecord) this.ui.askName(this.score.name, meters); else this.showResult(true);
     if (isRecord && meters >= 5) {
       this.fx.confetti(w.physics.x + 0.3, -w.terrain.height(w.physics.x) - 2.6);
       this.audio.record();
@@ -432,7 +430,7 @@ export class GameEngine {
 
   private render(dt: number) {
     const { ctx: c, scenery: s, world: w } = this;
-    const ground = this.state === 'over' ? Math.min(s.baseY, this.panelTop - s.ppm * 0.28) : s.baseY;
+    const ground = this.state === 'over' && this.ui.current !== 'record' ? Math.min(s.baseY, this.panelTop - s.ppm * 0.28) : s.baseY;
     s.groundY = this.state === 'over' ? damp(s.groundY, ground, 9, dt) : ground;
     const p = w.physics;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);

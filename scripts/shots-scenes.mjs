@@ -22,7 +22,7 @@ for (const scene of (process.argv[2] ?? 'bar,concert,clinic,xmas,village').split
   await pg.waitForTimeout(950); await pg.screenshot({ path: `tests/shots/${scene}-3.png` });
   await pg.evaluate(() => { juanete.world.hazards.start('drop', juanete.world.physics); });
   await pg.waitForTimeout(1330); await pg.screenshot({ path: `tests/shots/${scene}-4.png` });
-  await pg.evaluate(() => { juanete.autopilot = () => 1; }); await pg.waitForSelector('[data-screen=over]'); await pg.waitForTimeout(1200); await pg.screenshot({ path: `tests/shots/${scene}-5.png` });
+  await pg.evaluate(() => { juanete.autopilot = () => 1; }); await pg.waitForSelector('[data-screen=over], [data-screen=record]'); await pg.waitForTimeout(500); if (await pg.isVisible('#btn-name-skip')) await pg.click('#btn-name-skip'); await pg.waitForTimeout(1200); await pg.screenshot({ path: `tests/shots/${scene}-5.png` });
   await pg.close();
 }
 await b.close(); await srv.close(); process.exit(0);

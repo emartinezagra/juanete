@@ -28,7 +28,7 @@ for (const [n, w, h] of [['se', 375, 553], ['tall', 412, 915], ['desk', 1280, 80
   await pg.click('#btn-start'); await pg.waitForTimeout(600);
   await pg.screenshot({ path: `tests/shots/${n}-b.png` });
   await pg.keyboard.down('ArrowRight');
-  await pg.waitForSelector('[data-screen=over]'); await pg.waitForTimeout(1100);
+  await pg.waitForSelector('[data-screen=over], [data-screen=record]'); await pg.waitForTimeout(500); if (await pg.isVisible('#btn-name-skip')) await pg.click('#btn-name-skip'); await pg.waitForTimeout(1100);
   await pg.screenshot({ path: `tests/shots/${n}-c.png` });
   await pg.close();
 }

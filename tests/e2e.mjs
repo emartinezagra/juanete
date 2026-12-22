@@ -18,7 +18,13 @@ async function check(name, device, fn) {
   await ctx.close();
 }
 const screen = (p) => p.getAttribute('#app', 'data-screen');
-const over = (p) => p.waitForSelector('[data-screen=over]', { timeout: 30000 });
+const ended = (p) => p.waitForSelector('[data-screen=over], [data-screen=record]', { timeout: 30000 });
+/** Espera a la pantalla final; si es récord, pasa antes por la caja del nombre. */
+const over = async (p, name) => {
+  await ended(p);
+  if ((await screen(p)) === 'record') { await p.waitForTimeout(500); if (name) { await p.fill('#name', name); await p.click('#record-box .big'); } else await p.click('#btn-name-skip'); }
+  await p.waitForSelector('[data-screen=over]');
+};
 const shareText = async (p) => new URL(await p.getAttribute('#btn-share', 'href')).searchParams.get('text');
 async function touch(page) {
   const cdp = await page.context().newCDPSession(page);
@@ -87,7 +93,7 @@ await check('caída, resultado, récord persistente y reintento', 'iPhone SE', a
   assert.ok(await p.isVisible('#over-local'), 'en local debe avisar de que el enlace no sirve');
   assert.ok((await p.textContent('#over-comment')).length > 10);
   // Todo cabe en pantalla
-  for (const id of ['#over-m', '#btn-share', '#btn-retry', '#btn-copy']) {
+  for (const id of ['#over-m', '#btn-share', '#btn-retry']) {
     const b = await p.locator(id).boundingBox();
     const v = p.viewportSize();
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height, `${id} se sale`);
@@ -186,26 +192,34 @@ await check('la música y el trombón triste suenan sin saturar y se callan; no 
 });
 
 await check('con nombre: «X te reta a Juanete», ranking del grupo y ranking de amigos', 'iPhone SE', async (p) => {
-  const finishAt = async (d) => { await p.evaluate((d) => { juanete.world.distance = d; juanete.world.physics.theta = 1.1; }, d); await over(p); await p.waitForTimeout(600); };
+  const finishAt = async (d, name) => { await p.evaluate((d) => { juanete.world.distance = d; juanete.world.physics.theta = 1.1; }, d); await over(p, name); await p.waitForTimeout(600); };
   await p.goto(`${base}?debug`);
-  await p.tap('#btn-start'); await finishAt(42);
+  await p.tap('#btn-start');
+  await p.evaluate(() => { juanete.world.distance = 42; juanete.world.physics.theta = 1.1; }); await ended(p);
+  assert.equal(await screen(p), 'record', 'el récord pide el nombre antes del resultado');
+  assert.ok(await p.isVisible('text=Nombre para el ranking'));
+  await p.waitForTimeout(500); await p.screenshot({ path: 'tests/shots/caja.png' });
   await p.tap('#name');
   await p.keyboard.type('Ada Díaz');
-  assert.equal(await screen(p), 'over', 'escribir a, d o espacio no juega');
+  assert.equal(await screen(p), 'record', 'escribir a, d o espacio no juega');
   await p.keyboard.press('Enter');
+  assert.equal(await screen(p), 'over');
+  await p.waitForTimeout(500);
+  for (const t of ['Copiar mensaje', 'te reta a Juanete', 'Demuéstralo']) assert.equal(await p.locator(`text=${t}`).filter({ visible: true }).count(), 0, t);
   const t1 = await shareText(p);
   assert.ok(t1.startsWith('🥊 *Ada Díaz te reta a JUANETE*'), t1);
+  await p.tap('#btn-retry'); await p.evaluate(() => { juanete.world.distance = 20; juanete.world.physics.theta = 1.1; }); await ended(p);
+  assert.equal(await screen(p), 'over', 'sin récord no se pide nada');
   const link = t1.split('\n').pop();
   await p.evaluate(() => { localStorage.clear(); });
   await p.goto(`${link}&debug`);
   assert.match((await p.textContent('#challenge')).replace(/\s+/g, ' '), /¡Ada Díaz te reta a Juanete!Supera los 42 metros/);
   await p.screenshot({ path: 'tests/shots/reto-nombre.png' });
-  await p.tap('#btn-start'); await finishAt(60);
-  await p.fill('#name', 'Gabino'); await p.locator('#name').blur();
+  await p.tap('#btn-start'); await finishAt(60, 'Gabino');
   await p.waitForTimeout(500); await p.screenshot({ path: 'tests/shots/fin-nombre.png' });
   const t2 = await shareText(p);
   assert.ok(t2.includes('1. Gabino: 60 m') && t2.includes('2. Ada Díaz: 42 m'), t2);
-  for (const id of ['#name', '#btn-share', '#btn-retry']) { const b = await p.locator(id).boundingBox(); assert.ok(b.y + b.height <= p.viewportSize().height, id); }
+  for (const id of ['#btn-share', '#btn-retry']) { const b = await p.locator(id).boundingBox(); assert.ok(b.y + b.height <= p.viewportSize().height, id); }
   await p.tap('#btn-rank');
   assert.deepEqual(await p.locator('#rank-list li span').allTextContents(), ['Gabino', 'Ada Díaz']);
   assert.equal(await p.isVisible('#rank-tabs'), false, 'sin servidor no se ofrece el mundial');
@@ -230,7 +244,7 @@ await check('con servidor: cuenta la visita, envía la marca y enseña el rankin
   await p.goto('https://juanete.test/?challenge=9');
   await p.tap('#btn-start'); await p.waitForTimeout(300);
   await p.keyboard.down('ArrowRight'); await p.waitForTimeout(100);
-  await over(p); await p.waitForTimeout(900);
+  await over(p, 'Gabino'); await p.waitForTimeout(900);
   assert.deepEqual(calls.map((c) => c.a).slice(0, 2), ['visita', 'empezar']);
   assert.deepEqual([calls[0].nuevo, calls[0].reto], [true, true]);
   const m = Number(await p.textContent('#over-m'));

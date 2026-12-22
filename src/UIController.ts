@@ -2,7 +2,7 @@ import type { Entry, Outcome } from './ChallengeManager.ts';
 import type { Dir } from './utils.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-export type Screen = 'start' | 'play' | 'over' | 'pause' | 'rank';
+export type Screen = 'start' | 'play' | 'over' | 'pause' | 'rank' | 'record';
 
 export interface ResultView {
   meters: number;
@@ -32,32 +32,31 @@ export class UIController {
   toastOn = false;
   private bubbleUntil = 0;
   private count = 0;
-  private copyTimer = 0;
 
-  on(h: { start(): void; retry(): void; mute(): void; resume(): void; copy(): Promise<boolean>; rank(): void; closeRank(): void; tab(world: boolean): void; name(v: string, done: boolean): void; share(): void }) {
+  on(h: { start(): void; retry(): void; mute(): void; resume(): void; rank(): void; closeRank(): void; tab(world: boolean): void; name(v: string | null): void; share(): void }) {
     $('btn-rank').addEventListener('click', h.rank);
     $('btn-rank-close').addEventListener('click', h.closeRank);
     $('tab-friends').addEventListener('click', () => h.tab(false));
     $('tab-world').addEventListener('click', () => h.tab(true));
     $('btn-share').addEventListener('click', h.share);
-    const name = $<HTMLInputElement>('name');
-    name.addEventListener('input', () => h.name(name.value, false));
-    name.addEventListener('change', () => h.name(name.value, true));
-    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
+    $('record-box').addEventListener('submit', (e) => { e.preventDefault(); const n = $<HTMLInputElement>('name'); n.blur(); h.name(n.value); });
+    $('btn-name-skip').addEventListener('click', () => h.name(null));
     $('btn-start').addEventListener('click', h.start);
     $('btn-retry').addEventListener('click', h.retry);
     $('btn-resume').addEventListener('click', h.resume);
     $('btn-mute').addEventListener('click', (e) => { h.mute(); (e.currentTarget as HTMLElement).blur(); });
-    $('btn-copy').addEventListener('click', async () => {
-      const ok = await h.copy();
-      $('btn-copy').textContent = ok ? '¡Copiado!' : 'No se ha podido copiar';
-      clearTimeout(this.copyTimer);
-      this.copyTimer = window.setTimeout(() => { $('btn-copy').textContent = 'Copiar mensaje'; }, 1800);
-    });
   }
 
   get current() { return this.app.dataset.screen as Screen; }
-  setName(v: string) { $<HTMLInputElement>('name').value = v; }
+  /** Caja que sale solo al batir tu récord, antes de la pantalla final. */
+  askName(current: string, meters: number) {
+    $<HTMLInputElement>('name').value = current;
+    $('record-m').textContent = `${meters} m`;
+    this.lock($('record-box'));
+    this.screen('record');
+  }
+  /** Quien venía aporreando los botones no debe pulsar nada sin querer. */
+  private lock(el: HTMLElement) { el.classList.add('locked'); setTimeout(() => el.classList.remove('locked'), 450); }
   setShare(href: string) { $<HTMLAnchorElement>('btn-share').href = href; }
 
   /** Los nombres llegan de enlaces ajenos: siempre como texto, nunca como HTML. */
@@ -186,7 +185,6 @@ export class UIController {
     }
     badge.textContent = b;
     badge.className = cls;
-    $('over-dare').textContent = r.outcome === 'lost' ? '¿Te vas a quedar así? Revancha o pásalo.' : '¿Crees que puedes hacerlo mejor? Demuéstralo.';
     // Contador rápido: el número es el protagonista.
     const el = $('over-m');
     el.textContent = '0';
@@ -200,10 +198,7 @@ export class UIController {
       if (k < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    // Quien venía aporreando los botones no debe abrir WhatsApp sin querer.
-    const act = $('over-actions');
-    act.classList.add('locked');
-    setTimeout(() => act.classList.remove('locked'), 450);
+    this.lock($('over-actions'));
     this.screen('over');
   }
 }
