@@ -1,4 +1,4 @@
-import { stageIndex, STAGE_LENGTH } from './StageManager.ts';
+import { stageIndex, stageStart } from './StageManager.ts';
 import { clamp, lerp, smooth } from './utils.ts';
 
 export interface Difficulty {
@@ -38,7 +38,7 @@ export class DifficultyManager {
     const mid = smooth(12, 95, x);
     // Cada escenario es un escalón: más velocidad y menos equilibrio que el anterior. Entra en los primeros metros.
     const i = stageIndex(x);
-    const level = i === 0 ? 0 : i - 1 + smooth(0, 6, x - i * STAGE_LENGTH);
+    const level = i === 0 ? 0 : i - 1 + smooth(0, 6, x - stageStart(i));
     // Los escalones son cada vez más bajos: siempre es peor, pero nunca físicamente imposible.
     const step = 1 - Math.exp(-level / 5);
     return {

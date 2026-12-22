@@ -19,6 +19,10 @@ export const HIT: Record<Exclude<HazardKind, 'drop'> | DropSkin, string[]> = {
   guitar: ['¡El solo era sin guitarrazo!', '¡Buah, temazo!'],
   tooth: ['¡Me ha mordido el cráneo!', '¡Esa muela tiene caries!'],
   brush: ['¡Tres veces al día, pero no así!', '¡Cepillado capilar!'],
+  turkey: ['¡El pavo! ¡Y con relleno!', '¡Suegra, esa puntería!'],
+  turron: ['¡Del duro! ¡Tenía que ser del duro!', '¡Adiós, muelas! Bueno, tengo cita.'],
+  cheese: ['¡Un queso! ¡Y curado!', '¡Me han quesificado!'],
+  melon: ['¡Melón va! ¡Melón fue!', '¡Pues ha salido bueno!'],
   gust: ['¡Que me vuelo, que me vuelo!', '¡Mi bata! ¡Que hace vela!'],
 };
 export const hazardKey = (h: Hazard) => (h.kind === 'drop' ? h.skin : h.kind);
@@ -55,12 +59,16 @@ export const SCENE_IDLE: Record<Scene, string[]> = {
   bar: ['¡No pienso pagar, pagar por entrar en tu mierda de bar!', 'Bailando con mis amigos pierdo el control...', 'Aquí el que anda recto soy yo.', 'Una copa y me voy. Bueno, me caigo.', 'Paco, ponme una silla. Para beber no: para sentarme.'],
   concert: ['¡Esta me la sé! ¡La, la, laaa!', 'Yo no salto. Yo es que tropiezo con ritmo.', '¡Otra, otra! ¡Otra operación no!', '¿Hay pogo? Que alguien pare el pogo.', 'Bailando con mis amigos pierdo el control...'],
   clinic: ['Esto con un Invisalign se arregla.', '¡Abra la boca! Perdón, es la costumbre.', 'Llego tarde a mi propia consulta.', '¿Quién ha pedido hora para los pies?', 'Cuando Gabino vino al mundo...'],
+  xmas: ['Cuñado, no me toques los puntos.', '«Eso te lo operaba yo más barato», dice.', '¿Quién ha sentado a Gabino con los niños?', 'Yo solo venía por el turrón.', 'Que sí, cuñado, que por la nacional se tarda menos.', '¡Feliz Navidad! ¡Y feliz traumatología!'],
+  village: ['¿Y tú de quién eres? ¡Del dentista!', 'Cuando Gabino vino al mundo... aquí ya había cuestas.', 'Esa cabra me está mirando los pies.', 'Aquí me conocen todos. Por las caídas.', 'La abuela dice que esto se cura con ajo.'],
 };
 /** Tropiezos de cada escenario (los de la calle están en TRIP). */
 export const SCENE_TRIP: Record<Exclude<Scene, 'street'>, Record<ObstacleKind, string[]>> = {
   bar: { pothole: ['¡Perdone, caballero! Siga durmiendo.'], tile: ['¡Qué desperdicio de cerveza!'], curb: ['¡El taburete también va pedo!'], bump: ['¡Paco, recoge los cascos!'], banana: ['¡Estas gambas están vivas!'] },
   concert: { pothole: ['¡He desenchufado al bajista!'], tile: ['¡Doce euros de cubata al suelo!'], curb: ['¡SUBE EL... AY!'], bump: ['¡Señorita, que el cantante está allí!'], banana: ['¡He pisado una púa! ¡En los puntos!'] },
   clinic: { pothole: ['¡Me ha mordido la dentadura de don Julián!'], tile: ['¡Con flúor y con mala leche!'], curb: ['¡Mi maletín! ¡Mis alicates!'], bump: ['¡El aspirador de babas, no!'], banana: ['¡Enjuáguese! ¡Digo, socorro!'] },
+  xmas: { pothole: ['¡Niño, recoge el tren!'], tile: ['¡El cava bueno no!'], curb: ['¡Espero que fuera frágil!'], bump: ['¡Me he enchufado al árbol!'], banana: ['¡A precio de oro, y yo pisándolos!'] },
+  village: { pothole: ['¡Dicen que da suerte! ¡Qué asco!'], tile: ['¡Adoquín! ¡Se lo digo a la piedra!'], curb: ['¡Con paja y todo!'], bump: ['¡Perdone usted, señora gallina!'], banana: ['¡Ni en las fiestas patronales!'] },
 };
 
 const FALL = [
@@ -94,6 +102,8 @@ const FALL_SCENE: Record<Exclude<Scene, 'street'>, Record<ObstacleKind, string>>
   bar: { pothole: 'Ahora hay dos durmiendo en el suelo del bar.', tile: 'Resbalón con espuma. Bien tirada, eso sí.', curb: 'Derrotado por un taburete que ya estaba en el suelo.', bump: 'Pleno de botellas. Lástima que no sea una bolera.', banana: 'Una de gambas y una de Juanete, para compartir.' },
   concert: { pothole: 'Se ha ido la luz del concierto. Adivina quién ha sido.', tile: 'Doce euros de cubata y otros doce de tintorería.', curb: 'Ha caído a 120 decibelios.', bump: 'Dos desmayados. Uno por el cantante.', banana: 'Una púa. El rock ha muerto, y Juanete casi.' },
   clinic: { pothole: 'Mordido por una dentadura sin dueño. En su propia clínica.', tile: 'Aliento fresco, dignidad cero.', curb: 'Tropezó con su propio maletín. Profesional hasta el final.', bump: 'La manguera sigue en paradero desconocido.', banana: 'Se ha enjuagado entero.' },
+  xmas: { pothole: 'Atropellado por un tren. De juguete.', tile: 'Brindis en horizontal.', curb: 'El regalo era para él: unas muletas.', bump: 'Encendido como un árbol. Todos han aplaudido.', banana: 'Ha pisado los langostinos. La familia no se lo perdona.' },
+  village: { pothole: 'Dicen que da suerte. No ha sido el caso.', tile: 'El adoquín lleva ahí desde los romanos.', curb: 'Encontrado en un pajar. Más fácil que la aguja.', bump: 'La gallina está bien y pide disculpas por escrito.', banana: 'Sandía abierta, Juanete cerrado por reformas.' },
 };
 const FALL_ITEM: Record<ItemKind, string> = {
   bag: 'La compra ha sobrevivido. Juanete, no.',
@@ -114,6 +124,10 @@ const FALL_HAZARD: Record<keyof typeof HIT, string> = {
   guitar: 'El guitarrista ha roto la guitarra. Contra quien no debía.',
   tooth: 'Noqueado por una muela del juicio. Del suyo, ninguno.',
   brush: 'Cepillado y listo para dormir.',
+  turkey: 'El pavo ha volado más que él.',
+  turron: 'Turrón del duro. Hoy también abre la clínica.',
+  cheese: 'Tumbado por un queso. Curado, él todavía no.',
+  melon: 'Un melonazo. Y encima salió pepino.',
   gust: 'Se lo ha llevado el viento. Y no es una película.',
 };
 

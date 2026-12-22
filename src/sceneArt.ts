@@ -1,4 +1,5 @@
 import { ellipse, INK, inked, limb, poly, rrect, text, type Ctx } from './draw.ts';
+import { drawChicken, prawns, village, villager, villageObstacle, xmas, xmasGuest, xmasObstacle } from './sceneArt2.ts';
 import type { ObstacleKind } from './ObstacleManager.ts';
 import type { Scene } from './StageManager.ts';
 
@@ -9,22 +10,24 @@ export const THEMES: Record<Scene, Theme> = {
   bar: { back: '#7a3b2e', hedge: '#8a4b2a', wavy: false, wall: '#5f321f', floor: '#e0a765', joint: 'rgba(90,45,25,.5)', kerb: ['#8a4b2a', '#74401f'], road: '#3b2230', dash: '#56333f', props: 1.55 },
   concert: { back: '#2a1b52', hedge: '#51487a', wavy: false, wall: '#393160', floor: '#8b7fc9', joint: 'rgba(40,25,90,.45)', kerb: ['#ff2e93', '#00c8f0'], road: '#1b1236', dash: '#3a2b6b', props: 0.62 },
   clinic: { back: '#7cc9c4', hedge: '#5fb8b2', wavy: false, wall: '#f4fffd', floor: '#dff1ef', joint: 'rgba(25,120,115,.32)', kerb: ['#19b3a6', '#ffffff'], road: '#4d8f93', dash: '#bfe6e4', props: 3.1 },
+  xmas: { back: '#7a1b2b', hedge: '#fff8e7', wavy: false, wall: '#b8323f', floor: '#b5703f', joint: 'rgba(70,30,15,.5)', kerb: ['#19936f', '#ffc42e'], road: '#43202a', dash: '#6b3440', props: 1.9 },
+  village: { back: '#c9b27a', hedge: '#cbb79a', wavy: true, wall: '#b09a7d', floor: '#e8d3a4', joint: 'rgba(120,85,45,.45)', kerb: ['#b9a68b', '#a08c72'], road: '#8fae4f', dash: '#a9c766', props: 2.5 },
 };
 
-const h1 = (i: number) => { const s = Math.sin(i * 91.7 + 4.3) * 24634.63; return s - Math.floor(s); };
-const pickOf = <T>(a: readonly T[], i: number) => a[Math.floor(h1(i) * a.length)];
-const SKINS = ['#f6b88f', '#e2946c', '#c98556', '#8d5a3a', '#ffd0ad'];
+export const h1 = (i: number) => { const s = Math.sin(i * 91.7 + 4.3) * 24634.63; return s - Math.floor(s); };
+export const pickOf = <T>(a: readonly T[], i: number) => a[Math.floor(h1(i) * a.length)];
+export const SKINS = ['#f6b88f', '#e2946c', '#c98556', '#8d5a3a', '#ffd0ad'];
 const HAIRS = ['#3a2a2a', '#5a3423', '#c9862b', '#d9d4e3', '#b23a2a', '#241a33'];
-const TOPS = ['#e63946', '#ffc42e', '#3f6fd8', '#19b38a', '#ff5d8f', '#ff8c1a', '#fff8e7'];
+export const TOPS = ['#e63946', '#ffc42e', '#3f6fd8', '#19b38a', '#ff5d8f', '#ff8c1a', '#fff8e7'];
 
 /* ------------------------------------------------ Fondos (3,3 x 5,9 m, se pintan una vez) */
-export const BACKDROPS: Record<Exclude<Scene, 'street'>, number> = { bar: 3, concert: 3, clinic: 3 };
+export const BACKDROPS: Record<Exclude<Scene, 'street'>, number> = { bar: 3, concert: 3, clinic: 3, xmas: 3, village: 3 };
 
 export function backdrop(c: Ctx, scene: Exclude<Scene, 'street'>, i: number) {
-  if (scene === 'bar') bar(c, i); else if (scene === 'concert') concert(c, i); else clinic(c, i);
+  ({ bar, concert, clinic, xmas, village })[scene](c, i);
 }
 
-function bottle(c: Ctx, x: number, y: number, col: string, k = 1) {
+export function bottle(c: Ctx, x: number, y: number, col: string, k = 1) {
   c.beginPath(); c.moveTo(x - 0.07 * k, y); c.lineTo(x - 0.07 * k, y - 0.26 * k); c.lineTo(x - 0.028 * k, y - 0.34 * k); c.lineTo(x - 0.028 * k, y - 0.46 * k); c.lineTo(x + 0.028 * k, y - 0.46 * k); c.lineTo(x + 0.028 * k, y - 0.34 * k); c.lineTo(x + 0.07 * k, y - 0.26 * k); c.lineTo(x + 0.07 * k, y); c.closePath();
   inked(c, col, 0.022);
   c.fillStyle = '#fff3dc'; c.fillRect(x - 0.05 * k, y - 0.2 * k, 0.1 * k, 0.1 * k);
@@ -149,10 +152,10 @@ export function lights(c: Ctx, W: number, H: number, t: number) {
 
 /** Lo que hay «de pie» detrás del camino. s identifica el hueco. */
 export function prop(c: Ctx, scene: Exclude<Scene, 'street'>, s: number, t: number) {
-  if (scene === 'bar') drunk(c, s, t); else if (scene === 'concert') fan(c, s, t); else patient(c, s, t);
+  ({ bar: drunk, concert: fan, clinic: patient, xmas: xmasGuest, village: villager })[scene](c, s, t);
 }
 
-function headOf(c: Ctx, s: number, x: number, y: number) {
+export function headOf(c: Ctx, s: number, x: number, y: number) {
   ellipse(c, x, y, 0.17, 0.19); inked(c, pickOf(SKINS, s), 0.03);
   const hair = pickOf(HAIRS, s + 31);
   if (h1(s + 77) > 0.45) { c.beginPath(); c.moveTo(x - 0.2, y + 0.16); c.quadraticCurveTo(x - 0.28, y - 0.27, x, y - 0.25); c.quadraticCurveTo(x + 0.28, y - 0.27, x + 0.2, y + 0.16); c.lineTo(x + 0.13, y - 0.07); c.lineTo(x - 0.13, y - 0.07); c.closePath(); } else { c.beginPath(); c.arc(x, y - 0.04, 0.185, Math.PI, 0); c.quadraticCurveTo(x, y - 0.12, x - 0.185, y - 0.04); c.closePath(); }
@@ -222,7 +225,7 @@ function patient(c: Ctx, s: number, t: number) {
 
 /* ------------------------------------------------ Puerta entre escenarios */
 export function door(c: Ctx, scene: Scene, t: number) {
-  const { title, col } = { street: { title: 'CALLE', col: '#45bee8' }, bar: { title: 'BAR PACO', col: '#d62839' }, concert: { title: 'CONCIERTO', col: '#8d2fd0' }, clinic: { title: 'DENTISTA', col: '#19b3a6' } }[scene];
+  const { title, col } = { street: { title: 'CALLE', col: '#45bee8' }, bar: { title: 'BAR PACO', col: '#d62839' }, concert: { title: 'CONCIERTO', col: '#8d2fd0' }, clinic: { title: 'DENTISTA', col: '#19b3a6' }, xmas: { title: 'NOCHEBUENA', col: '#19936f' }, village: { title: 'EL PUEBLO', col: '#b5521b' } }[scene];
   c.beginPath(); c.rect(-0.11, -6, 0.22, 6.05); inked(c, col, 0.045);
   c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-0.06, -6, 0.05, 6);
   const w = title.length * 0.185 + 0.35;
@@ -238,6 +241,8 @@ export function sceneObstacle(c: Ctx, scene: Scene, kind: ObstacleKind, dir: 1 |
   if (scene === 'street') return false;
   const hit = since < 0.8;
   const shake = hit ? Math.sin(since * 32) * 0.12 * (1 - since / 0.8) : 0;
+  if (scene === 'xmas') { xmasObstacle(c, kind, dir, t, since, shake); return true; }
+  if (scene === 'village') { villageObstacle(c, kind, dir, t, since, shake); return true; }
   const id = `${scene}.${kind}`;
   switch (id) {
     case 'bar.pothole': case 'concert.bump': { // uno durmiéndola / fan desmayado
@@ -266,7 +271,7 @@ export function sceneObstacle(c: Ctx, scene: Scene, kind: ObstacleKind, dir: 1 |
       break;
     case 'bar.banana': // gambas
       c.translate(hit ? -since * 1.6 : 0, hit ? -Math.sin(Math.min(1, since * 1.3) * Math.PI) * 0.5 : 0);
-      for (let i = 0; i < 3; i++) { c.save(); c.translate(-0.15 + i * 0.15, 0.03 - (i % 2) * 0.07); c.rotate(i * 1.3 + since * (hit ? 12 : 0)); c.beginPath(); c.arc(0, 0, 0.08, 0.4, 4.6); c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 0.1; c.stroke(); c.strokeStyle = '#ff7d5c'; c.lineWidth = 0.055; c.stroke(); c.restore(); }
+      prawns(c, hit ? since : 0);
       break;
     case 'concert.pothole': case 'clinic.bump': { // cables / manguera
       const cols = scene === 'concert' ? ['#241a33', '#ff2e93', '#00c8f0'] : ['#19b3a6'];
@@ -317,6 +322,8 @@ export function sceneBall(c: Ctx, scene: Scene): boolean {
   if (scene === 'street') return false;
   if (scene === 'bar') { ellipse(c, 0, 0, 0.18, 0.15); inked(c, '#8bae3a', 0.034); ellipse(c, 0.11, 0, 0.055, 0.06); inked(c, '#e63946', 0.022); ellipse(c, -0.05, -0.06, 0.05, 0.025); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(); }
   if (scene === 'concert') { const cols = ['#e63946', '#fff', '#ffc42e', '#fff', '#3f6fd8', '#fff']; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 0.23, i * 1.047, (i + 1) * 1.047); c.closePath(); inked(c, cols[i], 0.024); } }
+  if (scene === 'xmas') { rrect(c, -0.1, -0.1, 0.2, 0.17, 0.04); inked(c, '#d9a566', 0.03); rrect(c, -0.075, 0.04, 0.15, 0.14, 0.02); inked(c, '#c48a4a', 0.03); }
+  if (scene === 'village') { c.rotate(0); c.translate(0, 0.16); drawChicken(c, performance.now() / 1000, true); }
   if (scene === 'clinic') { poly(c, [-0.13, 0, -0.32, -0.12, -0.32, 0.12]); inked(c, '#ff9ed0', 0.026); poly(c, [0.13, 0, 0.32, -0.12, 0.32, 0.12]); inked(c, '#ff9ed0', 0.026); ellipse(c, 0, 0, 0.16, 0.15); inked(c, '#ff2e93', 0.034); c.strokeStyle = '#fff'; c.lineWidth = 0.035; c.beginPath(); c.arc(0, 0, 0.07, 0, 4.5); c.stroke(); }
   return true;
 }

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CarriedItem, ITEMS, type ItemKind } from '../src/CarriedItems.ts';
-import { ChallengeManager } from '../src/ChallengeManager.ts';
+import { ChallengeManager, cleanName, mergeRanking } from '../src/ChallengeManager.ts';
 import { DifficultyManager } from '../src/DifficultyManager.ts';
 import { HazardManager, type HazardKind } from '../src/HazardManager.ts';
 import { CHORDS, freq, SONG } from '../src/MusicPlayer.ts';
 import { OBSTACLES, type ObstacleKind } from '../src/ObstacleManager.ts';
 import { PHYS, PhysicsController } from '../src/PhysicsController.ts';
-import { nearDoor, STAGE_LENGTH, StageManager } from '../src/StageManager.ts';
+import { nearDoor, stageLength, StageManager, stageStart } from '../src/StageManager.ts';
 import { ScoreManager } from '../src/ScoreManager.ts';
 import { STEP, World } from '../src/World.ts';
 import { Rng, type Dir } from '../src/utils.ts';
@@ -267,32 +267,69 @@ test('la partitura cuadra: 8 corcheas por compás, notas válidas y tiempos fuer
   assert.ok(inside / strong > 0.8, `${inside}/${strong}`);
 });
 
-test('empieza en la calle, cambia cada 50 m sin repetir seguido y los metros suman el total', () => {
+test('empieza en la calle, cambia a los 25 m y luego cada 50 sin repetir seguido y los metros suman el total', () => {
   for (let seed = 1; seed < 60; seed++) {
     const st = new StageManager(new Rng(seed));
     assert.equal(st.sceneAt(0), 'street');
-    assert.equal(st.sceneAt(49.99), 'street');
-    assert.deepEqual([1, 2, 3].map((i) => st.at(i)).sort(), ['bar', 'clinic', 'concert']);
+    assert.equal(st.sceneAt(24.99), 'street');
+    assert.notEqual(st.sceneAt(25), 'street');
+    assert.equal(st.sceneAt(25), st.sceneAt(74.9));
+    assert.notEqual(st.sceneAt(74.9), st.sceneAt(75));
+    assert.deepEqual([1, 2, 3, 4, 5].map((i) => st.at(i)).sort(), ['bar', 'clinic', 'concert', 'village', 'xmas']);
     for (let i = 1; i < 20; i++) { assert.notEqual(st.at(i), st.at(i - 1)); assert.notEqual(st.at(i), 'street'); }
-    for (const m of [0, 1, 49, 50, 51, 100, 137, 623]) assert.equal(st.breakdown(m).reduce((a, b) => a + b.meters, 0), m);
-    assert.equal(st.breakdown(137).length, 3);
+    for (const m of [0, 1, 24, 25, 26, 75, 76, 137, 623]) assert.equal(st.breakdown(m).reduce((a, b) => a + b.meters, 0), m);
+    assert.deepEqual(st.breakdown(137).map((q) => q.meters), [25, 50, 50, 12]);
   }
 });
 
 test('cada escenario es más rápido y más inestable que el anterior', () => {
   for (let i = 1; i < 12; i++) {
-    const a = diff.at(i * STAGE_LENGTH - 5);
-    const b = diff.at((i + 1) * STAGE_LENGTH - 5);
+    const a = diff.at(stageStart(i) + 12);
+    const b = diff.at(stageStart(i + 1) + 12);
     assert.ok(b.speed > a.speed && b.reflex < a.reflex && b.damping < a.damping && b.hazardForce > a.hazardForce, `escenario ${i}`);
   }
-  assert.ok(diff.at(75).speed > diff.at(45).speed * 1.12, 'el salto se nota');
+  assert.ok(stageLength(0) === 25 && diff.at(90).speed > diff.at(20).speed * 1.12, 'el salto se nota');
 });
 
 test('en las puertas hay respiro: suelo llano y sin obstáculos', () => {
   for (let seed = 1; seed < 40; seed++) {
     const w = new World(seed);
     for (let x = 0; x < 320; x += 5) w.obstacles.update(x);
-    for (let d = 50; d <= 300; d += 50) for (let x = d - 1; x <= d + 2.5; x += 0.5) assert.ok(Math.abs(w.terrain.slope(x)) < 1e-9 && Math.abs(w.terrain.curve(x)) < 1e-9, `semilla ${seed}, x=${x}`);
+    for (const d of [25, 75, 125, 175, 225, 275]) for (let x = d - 1; x <= d + 2.5; x += 0.5) assert.ok(Math.abs(w.terrain.slope(x)) < 1e-9 && Math.abs(w.terrain.curve(x)) < 1e-9, `semilla ${seed}, x=${x}`);
     for (const o of w.obstacles.list) { assert.equal(nearDoor(o.x), 0); assert.equal(o.scene, w.stages.sceneAt(o.x)); }
   }
+});
+
+test('nombres: se limpian, viajan en el enlace y firman el reto', () => {
+  assert.equal(cleanName('  <b>Gabino</b>_.  '), 'bGabinob');
+  assert.equal(cleanName('María José de la O'), 'María José de');
+  assert.equal(cleanName(null), '');
+  const a = new ChallengeManager('https://x.es/j/');
+  const msg = a.message({ meters: 127, name: 'Gabino' });
+  assert.ok(msg.startsWith('🥊 *Gabino te reta a JUANETE*'), msg);
+  const link = msg.split('\n').pop()!;
+  assert.match(link, /^https:\/\/x\.es\/j\/\?challenge=127&de=Gabino&r=Gabino\.127$/);
+  const b = new ChallengeManager(link);
+  assert.deepEqual([b.from, b.holder, b.target], ['Gabino', 'Gabino', 127]);
+  assert.equal(new ChallengeManager('https://x.es/?challenge=9&de=Ana').holder, 'Ana');
+});
+
+test('ranking del grupo: se acumula por la cadena, con la mejor marca de cada uno', () => {
+  let link = new ChallengeManager('https://x.es/').url(127, 'Gabino');
+  link = new ChallengeManager(link).url(90, 'María José');
+  const c = new ChallengeManager(link);
+  assert.equal(c.from, 'María José');
+  assert.equal(c.holder, 'Gabino', 'la marca a batir sigue siendo de Gabino');
+  const text = c.message({ meters: 140, name: 'Ñoño 2' });
+  assert.ok(text.includes('1. Ñoño 2: 140 m') && text.includes('2. Gabino: 127 m') && text.includes('3. María José: 90 m'), text);
+  const d = new ChallengeManager(text.split('\n').pop()!);
+  assert.equal(d.target, 140);
+  assert.deepEqual(d.group.map((e) => e.name), ['Ñoño 2', 'Gabino', 'María José']);
+  assert.deepEqual(mergeRanking([{ name: 'ana', meters: 5 }], [{ name: 'Ana', meters: 9 }]), [{ name: 'ana', meters: 9 }]);
+  d.message({ meters: 150, name: 'Ana' });
+  assert.equal(new ChallengeManager(d.url(20, 'Ana')).group[0].meters, 150, 'una mala partida no borra la buena');
+  for (const bad of ['___', '....', 'x.y', '<script>.5', 'a.-3', 'ana.99999999']) for (const e of ChallengeManager.parseGroup(bad)) assert.ok(e.meters > 0 && !/[<>]/.test(e.name), bad);
+  let u = 'https://x.es/';
+  for (let i = 0; i < 30; i++) u = new ChallengeManager(u).url(i + 1, `Persona ${i}`);
+  assert.ok(new ChallengeManager(u).group.length <= 8 && u.length < 400, 'el enlace no crece sin fin');
 });

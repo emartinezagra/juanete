@@ -51,6 +51,9 @@ body {
 #goal-fill { position: absolute; inset: 0; background: #ff9e94; transform: scaleX(0); transform-origin: left; }
 #goal span { position: relative; line-height: 20px; }
 
+#btn-rank { position: absolute; top: calc(10px + var(--st)); left: 10px; width: 46px; height: 46px; padding: 6px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; cursor: pointer; visibility: hidden; }
+[data-screen=start] #btn-rank, [data-screen=over] #btn-rank { visibility: visible; }
+#btn-rank svg { width: 100%; height: 100%; display: block; fill: var(--gold); stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #btn-mute { position: absolute; top: calc(10px + var(--st)); right: 10px; width: 46px; height: 46px; padding: 6px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; cursor: pointer; }
 #btn-mute svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #btn-mute .spk { fill: var(--gold); } #btn-mute .cut { display: none; }
@@ -71,7 +74,7 @@ body {
 
 /* ---------- Pantallas ---------- */
 section { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: calc(16px + var(--st)) 16px calc(16px + var(--sb)); text-align: center; visibility: hidden; }
-[data-screen=start] #start, [data-screen=over] #over, [data-screen=pause] #pause { visibility: visible; }
+[data-screen=start] #start, [data-screen=over] #over, [data-screen=pause] #pause, [data-screen=rank] #rank { visibility: visible; }
 .bottom { margin-top: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 h1 { font: 400 16px/1 var(--head); margin-top: min(6vh, 50px); }
 .logo { display: block; font-size: min(17.6vw, 10.4vh); letter-spacing: -.01em; color: var(--gold); -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; transform: rotate(-4deg); filter: drop-shadow(0 6px 0 var(--red)); }
@@ -79,6 +82,10 @@ h1 { font: 400 16px/1 var(--head); margin-top: min(6vh, 50px); }
 .caption { max-width: 350px; padding: 8px 14px; font-size: 18px; line-height: 1.2; background: var(--paper); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
 #start > .caption { margin-top: 14px; }
 .dare { background: var(--yellow); }
+#challenge-from { display: block; font: 400 min(5.8vw, 3.4vh)/1.15 var(--head); }
+#challenge-from:empty { display: none; }
+#challenge-from:not(:empty) { font-size: min(5.1vw, 3.2vh); white-space: nowrap; }
+#challenge-from:not(:empty) ~ strong { display: inline; }
 .dare strong { display: block; font: 400 min(5.2vw, 3.4vh)/1.2 var(--head); white-space: nowrap; color: var(--red); }
 .how { padding: 5px 12px; font-size: 17px; color: #fff; background: var(--ink); border-radius: 10px; }
 .big {
@@ -101,6 +108,24 @@ h1 { font: 400 16px/1 var(--head); margin-top: min(6vh, 50px); }
 #over-badge.win { background: #7ff0b8; } #over-badge.lose { background: #ff9e94; }
 #over-comment { font-size: 17px; padding: 6px 12px; }
 #over-dare { padding: 4px 10px; color: #fff; font-size: 16px; line-height: 1.1; background: var(--ink); border-radius: 8px; }
+#name-row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 420px; color: #fff; font-size: 16px; }
+#name-row span { padding: 3px 8px; background: var(--ink); border-radius: 8px; white-space: nowrap; }
+#name { flex: 1; min-width: 0; max-width: 190px; height: 40px; padding: 0 10px; font: 700 18px/1 var(--body); color: var(--ink); text-align: center; background: var(--paper); border: 3px solid var(--ink); border-radius: 10px; -webkit-user-select: text; user-select: text; }
+#name::placeholder { color: #8a7f94; }
+/* ---------- Ranking ---------- */
+#rank { gap: 12px; background: rgba(36, 26, 51, .72); }
+#rank h2 { margin-top: min(5vh, 40px); font: 400 min(11vw, 6vh)/1 var(--head); color: var(--yellow); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; }
+#rank-tabs { display: flex; gap: 8px; }
+#rank-tabs button { padding: 8px 14px; font: 700 17px/1 var(--body); color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 10px; cursor: pointer; }
+#rank-tabs .on { background: var(--gold); }
+#rank-list { flex: 1; min-height: 0; width: 100%; max-width: 420px; margin: 0; padding: 4px 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; list-style: none; text-align: left; background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; }
+#rank-list li { display: flex; gap: 10px; align-items: baseline; padding: 9px 4px; font-size: 19px; border-bottom: 2px dashed #d9cfc0; }
+#rank-list li:last-child { border: 0; }
+#rank-list li i { width: 34px; font: 400 17px/1 var(--head); } #rank-list li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #rank-list li b { font: 400 18px/1 var(--head); }
+#rank-list li.me { margin: 0 -8px; padding-inline: 12px; background: var(--yellow); border-radius: 8px; }
+#rank-list li.none { display: block; padding: 24px 6px; text-align: center; border: 0; }
+#rank-note { color: #fff; font-size: 15px; max-width: 420px; }
+#rank-note:empty { display: none; }
 .wa { background: var(--wa); font-size: clamp(16px, 5vw, 22px); min-height: 74px; }
 .wa svg { flex: none; width: 42px; height: 42px; fill: var(--ink); }
 #over-local { max-width: 420px; padding: 4px 10px; margin-top: 4px; font-size: 14px; background: #ff9e94; border: 2px solid var(--ink); border-radius: 8px; }
@@ -117,6 +142,8 @@ h1 { font: 400 16px/1 var(--head); margin-top: min(6vh, 50px); }
 
 @media (max-height: 600px) {
   .caption { font-size: 16px; padding: 5px 10px; } .bottom { gap: 7px; }
+  #btn-rank { width: 38px; height: 38px; top: calc(6px + var(--st)); left: 6px; padding: 4px; }
+  #name { height: 34px; }
   #btn-mute { width: 38px; height: 38px; top: calc(6px + var(--st)); right: 6px; padding: 4px; }
   h1 { margin-top: 26px; } .logo-sub { margin-top: 7px; padding: 4px 10px; } #start > .caption { margin-top: 8px; }
   #over h2 { margin-top: 26px; } .mark b, .mark span { display: inline; } .mark b { font-size: min(24vw, 14vh); } .mark span { margin-left: 8px; font-size: min(6vw, 4vh); }

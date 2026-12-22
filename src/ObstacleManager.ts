@@ -25,11 +25,11 @@ export interface ObstacleSpec {
 }
 
 export const OBSTACLES: Record<ObstacleKind, ObstacleSpec> = {
-  pothole: { width: 0.6, kick: 0.42, brake: 0.72, from: 0 },
-  tile: { width: 0.6, kick: 0.46, brake: 0.9, from: 25 },
-  curb: { width: 0.5, kick: 0.58, brake: 0.55, from: 36 },
-  bump: { width: 0.7, kick: 0.5, brake: 0.6, from: 48 },
-  banana: { width: 0.45, kick: 0.72, brake: 1.15, from: 60 },
+  pothole: { width: 0.6, kick: 0.52, brake: 0.72, from: 0 },
+  tile: { width: 0.6, kick: 0.57, brake: 0.9, from: 25 },
+  curb: { width: 0.5, kick: 0.7, brake: 0.55, from: 36 },
+  bump: { width: 0.7, kick: 0.61, brake: 0.6, from: 48 },
+  banana: { width: 0.45, kick: 0.84, brake: 1.15, from: 60 },
 };
 
 export const OBSTACLE_NAMES: Record<Scene, Record<ObstacleKind, string>> = {
@@ -37,6 +37,8 @@ export const OBSTACLE_NAMES: Record<Scene, Record<ObstacleKind, string>> = {
   bar: { pothole: '¡UNO DURMIENDO!', tile: '¡CERVEZA!', curb: '¡TABURETE!', bump: '¡BOTELLAS!', banana: '¡GAMBAS!' },
   concert: { pothole: '¡CABLES!', tile: '¡CUBATA!', curb: '¡ALTAVOZ!', bump: '¡FAN DESMAYADO!', banana: '¡PÚA!' },
   clinic: { pothole: '¡DENTADURA!', tile: '¡PASTA DE DIENTES!', curb: '¡MALETÍN!', bump: '¡MANGUERA!', banana: '¡ENJUAGUE!' },
+  xmas: { pothole: '¡TRENECITO!', tile: '¡CAVA!', curb: '¡REGALO!', bump: '¡LUCES!', banana: '¡LANGOSTINOS!' },
+  village: { pothole: '¡BOÑIGA!', tile: '¡ADOQUÍN!', curb: '¡PACA DE PAJA!', bump: '¡GALLINA!', banana: '¡SANDÍA!' },
 };
 
 const ORDER: ObstacleKind[] = ['pothole', 'tile', 'curb', 'bump', 'banana'];

@@ -4,7 +4,7 @@ import { nearDoor, type Scene } from './StageManager.ts';
 import { clamp, Rng } from './utils.ts';
 
 export type HazardKind = 'drop' | 'ball' | 'pigeon' | 'gust';
-export type DropSkin = 'pot' | 'shoe' | 'ham' | 'beer' | 'guitar' | 'tooth' | 'brush';
+export type DropSkin = 'pot' | 'shoe' | 'ham' | 'beer' | 'guitar' | 'tooth' | 'brush' | 'turkey' | 'turron' | 'cheese' | 'melon';
 
 export interface Hazard {
   kind: HazardKind;
@@ -36,10 +36,12 @@ export const HAZARD_LABELS: Record<Scene, Record<HazardKind, string>> = {
   bar: { drop: '¡VUELAN COSAS!', ball: '¡ACEITUNA!', pigeon: '¡PALOMA!', gust: '¡MENUDO ERUCTO!' },
   concert: { drop: '¡CUIDADO ARRIBA!', ball: '¡BALÓN DE PLAYA!', pigeon: '¡PALOMA ROCKERA!', gust: '¡SUBEN LOS GRAVES!' },
   clinic: { drop: '¡CUIDADO ARRIBA!', ball: '¡CARAMELO!', pigeon: '¡PALOMA SIN CITA!', gust: '¡CHORRO DE AIRE!' },
+  xmas: { drop: '¡VUELA LA CENA!', ball: '¡TAPONAZO!', pigeon: '¡PALOMA DE LA PAZ!', gust: '¡EL CUÑADO OPINA!' },
+  village: { drop: '¡CUIDADO ARRIBA!', ball: '¡GALLINA VOLADORA!', pigeon: '¡PALOMA DEL PUEBLO!', gust: '¡VENDAVAL!' },
 };
 export const DROP_FALL = 0.85;
 const ORDER: HazardKind[] = ['drop', 'ball', 'pigeon', 'gust'];
-const SKINS: Record<Scene, DropSkin[]> = { street: ['pot', 'shoe', 'ham'], bar: ['beer', 'ham'], concert: ['guitar', 'beer', 'shoe'], clinic: ['tooth', 'brush'] };
+const SKINS: Record<Scene, DropSkin[]> = { street: ['pot', 'shoe', 'ham'], bar: ['beer', 'ham'], concert: ['guitar', 'beer', 'shoe'], clinic: ['tooth', 'brush'], xmas: ['turkey', 'turron'], village: ['cheese', 'melon', 'shoe'] };
 
 /**
  * Cosas que le pasan a Juanete sin pisarlas. Siempre avisan antes: las macetas se esquivan

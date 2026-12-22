@@ -1,18 +1,19 @@
 import { AnimationController } from './AnimationController.ts';
 import { AudioManager } from './AudioManager.ts';
 import { ITEMS, type ItemKind } from './CarriedItems.ts';
-import { ChallengeManager } from './ChallengeManager.ts';
+import { ChallengeManager, cleanName, mergeRanking, type Entry } from './ChallengeManager.ts';
 import { ellipse, type Ctx } from './draw.ts';
 import { drawPigeon } from './hazardArt.ts';
 import { InputController } from './InputController.ts';
 import { JuaneteCharacter } from './JuaneteCharacter.ts';
 import type { ObstacleKind } from './ObstacleManager.ts';
+import { OnlineManager } from './OnlineManager.ts';
 import { Particles } from './Particles.ts';
 import * as say from './phrases.ts';
 import { PHYS } from './PhysicsController.ts';
 import { obstacleLabel, Scenery, type Marker } from './Scenery.ts';
 import { safeStorage, ScoreManager } from './ScoreManager.ts';
-import { SCENES, STAGE_LENGTH, stageIndex } from './StageManager.ts';
+import { SCENES, stageIndex, stageLength, stageStart } from './StageManager.ts';
 import { UIController } from './UIController.ts';
 import { clamp, damp, type Dir } from './utils.ts';
 import { STEP, World, type WorldEvent } from './World.ts';
@@ -52,6 +53,10 @@ export class GameEngine {
   private passed = new Set<Marker>();
   private shareText = '';
   private panelTop = 0;
+  private online: OnlineManager;
+  private lastMeters = 0;
+  private back: 'start' | 'over' = 'start';
+  private world50: Promise<Entry[] | null> | null = null;
   /** Frase que espera a que se vaya el cartel, para no taparse. */
   private pendingTalk = '';
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -63,12 +68,16 @@ export class GameEngine {
     this.score = new ScoreManager(store);
     this.audio = new AudioManager(store);
     this.challenge = new ChallengeManager(location.href, __SITE_URL__);
+    this.online = new OnlineManager(!this.challenge.privateLink && location.protocol === 'https:' && !new URLSearchParams(location.search).has('debug'));
+    this.online.visit(this.challenge.target !== null);
+    this.score.friends(this.challenge.group);
+    this.ui.setName(this.score.name);
     this.ctx = this.ui.canvas.getContext('2d', { alpha: false })!;
     this.input = new InputController(this.ui.touch);
     this.input.onChange = (d) => { this.ui.pressed(d); if (d) this.audio.unlock(); };
     this.input.onAction = () => this.action();
     this.world = this.newWorld();
-    this.ui.setChallenge(this.challenge.target);
+    this.ui.setChallenge(this.challenge.target, this.challenge.from, this.challenge.holder);
     this.ui.setPrivateLink(this.challenge.privateLink);
     this.ui.setBest(this.score.best);
     this.ui.setMuted(!this.audio.enabled);
@@ -78,6 +87,15 @@ export class GameEngine {
       resume: () => this.resume(),
       mute: () => this.ui.setMuted(!this.audio.toggle()),
       copy: () => this.copy(),
+      share: () => this.online.shared(),
+      rank: () => { this.back = this.state === 'over' ? 'over' : 'start'; this.world50 = null; this.ui.worldTab(false); void this.showRanking(false); this.ui.screen('rank'); },
+      closeRank: () => this.ui.screen(this.back),
+      tab: (world) => void this.showRanking(world),
+      name: (v, done) => {
+        this.score.name = v;
+        this.refreshShare();
+        if (done) { this.ui.setName(this.score.name); void this.sendScore(); }
+      },
     });
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
@@ -94,6 +112,7 @@ export class GameEngine {
 
   start() {
     if (this.state === 'playing' || this.state === 'falling') return;
+    this.online.start();
     this.audio.unlock();
     this.audio.start();
     this.audio.setMusic(true);
@@ -103,7 +122,7 @@ export class GameEngine {
     this.fx.clear();
     this.acc = 0;
     this.stage = 0;
-    this.ui.stage(0, SCENES.street.short);
+    this.ui.stage(0, SCENES.street.short, stageLength(0));
     this.lastItem = null;
     this.wasDanger = 0;
     this.pendingTalk = '';
@@ -112,7 +131,7 @@ export class GameEngine {
     this.markers = [];
     const { target } = this.challenge;
     if (this.score.best >= 5 && this.score.best !== target) this.markers.push({ x: this.score.best, label: 'TU RÉCORD', color: '#3f6fd8' });
-    if (target) this.markers.push({ x: target, label: 'EL RETO', color: '#d62839' });
+    if (target) this.markers.push({ x: target, label: this.challenge.holder ? `¡A POR ${this.challenge.holder.toUpperCase()}!` : 'EL RETO', color: '#d62839' });
     this.scenery.follow(this.world, 0.016, true);
     this.ui.hideToast();
     this.ui.meters(0, target);
@@ -123,6 +142,7 @@ export class GameEngine {
   }
 
   private action() {
+    if (this.ui.current === 'rank') { this.ui.screen(this.back); return; }
     if (this.state === 'menu') this.start();
     else if (this.state === 'paused') this.resume();
     else if (this.state === 'over' && this.now - this.overAt > 0.45) this.start();
@@ -142,6 +162,37 @@ export class GameEngine {
     this.audio.setMusic(true);
     this.state = 'playing';
     this.ui.screen('play');
+  }
+
+  /** Mensaje y enlace al día con la última marca y el nombre escrito. */
+  private refreshShare() {
+    const input = { meters: this.lastMeters, itemShare: this.lastItem ? ITEMS[this.lastItem].share : null, name: this.score.name };
+    this.shareText = this.challenge.message(input);
+    this.ui.setShare(this.challenge.whatsappLink(input));
+  }
+
+  private async sendScore() {
+    const name = cleanName(this.score.name);
+    if (this.state !== 'over' || !name) return; // sin nombre no se publica nada
+    const run = this.world;
+    const rank = await this.online.score(name, this.lastMeters);
+    if (rank && this.world === run && this.state === 'over') this.ui.worldRank(rank);
+  }
+
+  private async showRanking(world: boolean) {
+    const me = this.score.name;
+    this.world50 ??= this.online.top();
+    if (!world) {
+      // La pestaña mundial solo aparece si el servidor contesta.
+      void this.world50.then((l) => this.ui.worldTab(l !== null));
+      const own = this.score.best ? [{ name: me || 'Tú', meters: this.score.best }] : [];
+      this.ui.ranking(mergeRanking(this.score.friends(), own), { me: me || 'Tú', world, empty: 'Todavía no hay marcas. ¡A caerse!', note: 'Reta a tus amigos por WhatsApp: sus marcas se suman aquí cuando te devuelven el reto.' });
+      return;
+    }
+    this.ui.ranking([], { me, world, empty: 'Preguntando al traumatólogo...', note: '' });
+    const list = await this.world50;
+    if (this.ui.current !== 'rank') return;
+    this.ui.ranking(list ?? [], { me, world, empty: list ? 'Nadie todavía. ¡Estrénalo tú!' : 'Ahora mismo no se puede consultar.', note: me ? '' : 'Pon tu nombre al terminar una partida para salir aquí.' });
   }
 
   private async copy() {
@@ -309,7 +360,7 @@ export class GameEngine {
     const p = this.world.physics;
     const lean = Math.abs(p.theta);
     this.ui.meters(ScoreManager.meters(this.world.distance), this.challenge.target);
-    this.ui.stageProgress((this.world.distance % STAGE_LENGTH) / STAGE_LENGTH);
+    this.ui.stageProgress((this.world.distance - stageStart(stageIndex(this.world.distance))) / stageLength(stageIndex(this.world.distance)));
     this.audio.wobble(clamp((lean - 0.35) / 0.5, 0, 1));
     this.audio.tension(clamp(p.x / 200 + lean * 0.5, 0, 1));
 
@@ -331,7 +382,7 @@ export class GameEngine {
       this.stage = i;
       const sc = SCENES[this.world.stages.at(i)];
       this.seenObstacles = {}; // en cada sitio se vuelven a presentar los obstáculos con su nombre
-      this.ui.stage(i, sc.short);
+      this.ui.stage(i, sc.short, stageLength(i));
       this.ui.announce(sc.title, sc.sub, 2300, 'stage');
       this.audio.phase();
       this.anim.cheer(this.world.time);
@@ -356,8 +407,9 @@ export class GameEngine {
     const { isRecord } = this.score.submit(meters);
     this.ui.setBest(this.score.best);
     const w = this.world;
-    const input = { meters, itemShare: this.lastItem ? ITEMS[this.lastItem].share : null };
-    this.shareText = this.challenge.message(input);
+    this.lastMeters = meters;
+    this.refreshShare();
+    void this.sendScore();
 
     this.ui.result({
       parts: w.stages.breakdown(meters).map((q) => `${SCENES[q.scene].short.replace(/^\S+ /, '')} ${q.meters}`),
@@ -370,7 +422,6 @@ export class GameEngine {
       }),
       outcome: this.challenge.outcome(meters),
       target: this.challenge.target,
-      shareHref: this.challenge.whatsappLink(input),
     });
     this.panelTop = this.ui.panelTop;
     if (isRecord && meters >= 5) {

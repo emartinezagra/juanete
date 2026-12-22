@@ -1,5 +1,5 @@
 import { DifficultyManager } from './DifficultyManager.ts';
-import { nearDoor, STAGE_LENGTH } from './StageManager.ts';
+import { nearDoor, stageIndex, stageStart } from './StageManager.ts';
 import { clamp, Rng } from './utils.ts';
 
 export type SegmentKind = 'slope' | 'curve' | 'both';
@@ -74,7 +74,7 @@ export class Terrain {
     // Ningún tramo cruza una puerta: el suelo es llano al cambiar de escenario.
     const behind = nearDoor(this.nextX, 0, 3);
     if (behind) this.nextX = behind + 3;
-    const door = Math.ceil(this.nextX / STAGE_LENGTH) * STAGE_LENGTH;
+    const door = stageStart(stageIndex(this.nextX) + 1);
     if (this.nextX + len > door - 1.5) this.nextX = door + 3;
     const x0 = this.nextX;
     const d = this.diff.at(x0);

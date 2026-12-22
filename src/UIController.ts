@@ -1,8 +1,8 @@
-import type { Outcome } from './ChallengeManager.ts';
+import type { Entry, Outcome } from './ChallengeManager.ts';
 import type { Dir } from './utils.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-export type Screen = 'start' | 'play' | 'over' | 'pause';
+export type Screen = 'start' | 'play' | 'over' | 'pause' | 'rank';
 
 export interface ResultView {
   meters: number;
@@ -13,7 +13,6 @@ export interface ResultView {
   best: number;
   outcome: Outcome;
   target: number | null;
-  shareHref: string;
 }
 
 /** Única clase que toca el DOM: pantallas, marcador, avisos y bocadillo. */
@@ -35,7 +34,16 @@ export class UIController {
   private count = 0;
   private copyTimer = 0;
 
-  on(h: { start(): void; retry(): void; mute(): void; resume(): void; copy(): Promise<boolean> }) {
+  on(h: { start(): void; retry(): void; mute(): void; resume(): void; copy(): Promise<boolean>; rank(): void; closeRank(): void; tab(world: boolean): void; name(v: string, done: boolean): void; share(): void }) {
+    $('btn-rank').addEventListener('click', h.rank);
+    $('btn-rank-close').addEventListener('click', h.closeRank);
+    $('tab-friends').addEventListener('click', () => h.tab(false));
+    $('tab-world').addEventListener('click', () => h.tab(true));
+    $('btn-share').addEventListener('click', h.share);
+    const name = $<HTMLInputElement>('name');
+    name.addEventListener('input', () => h.name(name.value, false));
+    name.addEventListener('change', () => h.name(name.value, true));
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
     $('btn-start').addEventListener('click', h.start);
     $('btn-retry').addEventListener('click', h.retry);
     $('btn-resume').addEventListener('click', h.resume);
@@ -48,12 +56,39 @@ export class UIController {
     });
   }
 
+  get current() { return this.app.dataset.screen as Screen; }
+  setName(v: string) { $<HTMLInputElement>('name').value = v; }
+  setShare(href: string) { $<HTMLAnchorElement>('btn-share').href = href; }
+
+  /** Los nombres llegan de enlaces ajenos: siempre como texto, nunca como HTML. */
+  ranking(list: Entry[], o: { me: string; world: boolean; empty: string; note: string }) {
+    $('tab-friends').classList.toggle('on', !o.world);
+    $('tab-world').classList.toggle('on', o.world);
+    $('rank-note').textContent = o.note;
+    const el = $('rank-list');
+    el.textContent = '';
+    const add = (tag: string, text: string, to: HTMLElement) => { const n = document.createElement(tag); n.textContent = text; to.append(n); };
+    if (!list.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = o.empty; el.append(li); }
+    list.forEach((e, i) => {
+      const li = document.createElement('li');
+      if (o.me && e.name.toLocaleLowerCase('es') === o.me.toLocaleLowerCase('es')) li.className = 'me';
+      add('i', ['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`, li); add('span', e.name, li); add('b', `${e.meters} m`, li);
+      el.append(li);
+    });
+    el.scrollTop = 0;
+  }
+
   screen(s: Screen) {
     this.app.dataset.screen = s;
     if (s !== 'play') this.bubble.classList.remove('on');
   }
 
-  setChallenge(target: number | null) {
+  setChallenge(target: number | null, from = '', holder = '') {
+    if (from) {
+      $('challenge-from').textContent = `¡${from} te reta a Juanete!`;
+      $('challenge-who').textContent = 'Supera los';
+      $('challenge-of').textContent = holder && holder !== from ? `de ${holder}` : '';
+    }
     $('challenge').hidden = target === null;
     $('intro').hidden = target !== null;
     this.goal.hidden = target === null;
@@ -66,6 +101,8 @@ export class UIController {
   /** Borde superior del panel de resultados, para que no tape a Juanete. */
   get panelTop() { return $('over-actions').offsetTop; }
 
+  worldRank(n: number) { const b = $('over-badge'); b.textContent += ` · ${n}.º mundial`; }
+  worldTab(on: boolean) { $('rank-tabs').hidden = !on; }
   setPrivateLink(on: boolean) { $('over-local').hidden = !on; }
 
   setBest(best: number) { $('best').textContent = best ? `Récord ${best} m` : ''; }
@@ -83,7 +120,7 @@ export class UIController {
     if (target) this.goalFill.style.transform = `scaleX(${Math.min(1, m / target)})`;
   }
 
-  stage(i: number, name: string) { $('stage-label').textContent = `Nivel ${i + 1} · ${name}`; this.stageProgress(0); }
+  stage(i: number, name: string, length: number) { $('stage-end').textContent = `${length} m`; $('stage-label').textContent = `Nivel ${i + 1} · ${name}`; this.stageProgress(0); }
   /** 0..1 dentro del escenario actual. */
   stageProgress(k: number) {
     $('stage-fill').style.transform = `scaleX(${k.toFixed(3)})`;
@@ -150,7 +187,6 @@ export class UIController {
     badge.textContent = b;
     badge.className = cls;
     $('over-dare').textContent = r.outcome === 'lost' ? '¿Te vas a quedar así? Revancha o pásalo.' : '¿Crees que puedes hacerlo mejor? Demuéstralo.';
-    $<HTMLAnchorElement>('btn-share').href = r.shareHref;
     // Contador rápido: el número es el protagonista.
     const el = $('over-m');
     el.textContent = '0';

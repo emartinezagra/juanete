@@ -1,3 +1,4 @@
+import { nearDoor } from './StageManager.ts';
 import { clamp, Rng } from './utils.ts';
 import { PHYS } from './PhysicsController.ts';
 
@@ -19,12 +20,12 @@ export interface ItemSpec {
 }
 
 export const ITEMS: Record<ItemKind, ItemSpec> = {
-  bag: { title: 'LA BOLSA DE LA COMPRA', sub: 'Se balancea y tira de él', share: 'va cargado con la bolsa de la compra', mass: 0.12, h: 0.78, x: 0.2, len: 0.4, damping: 0.9 },
-  bread: { title: 'UNA BARRA DE PAN', sub: 'Larga como un día sin ídem', share: 'lleva una barra de pan bajo el brazo', mass: 0.1, h: 1.12, x: -0.1, len: 0, damping: 0 },
+  bag: { title: 'LA BOLSA DE LA COMPRA', sub: 'Se balancea y tira de él', share: 'va cargado con la bolsa de la compra', mass: 0.17, h: 0.78, x: 0.24, len: 0.42, damping: 0.6 },
+  bread: { title: 'UNA BARRA DE PAN', sub: 'Larga como un día sin ídem', share: 'lleva una barra de pan bajo el brazo', mass: 0.16, h: 1.12, x: -0.2, len: 0, damping: 0 },
   bottle: { title: 'BOTELLA EN LA CABEZA', sub: '¿Y esto a quién se le ocurre?', share: 'lleva una botella en la cabeza', mass: 0.085, h: 1.9, x: 0, len: 0, damping: 0 },
   eggs: { title: 'UNA CAJA DE HUEVOS', sub: 'Pesa por delante. ¡Que son camperos!', share: 'lleva una caja de huevos en las manos', mass: 0.1, h: 1.05, x: 0.36, len: 0, damping: 0 },
-  oranges: { title: 'DOS KILOS DE NARANJAS', sub: 'Con mucho, pero mucho vaivén', share: 'va cargado con dos kilos de naranjas', mass: 0.15, h: 0.78, x: 0.14, len: 0.55, damping: 0.35 },
-  twobags: { title: 'DOS BOLSAS DEL SÚPER', sub: 'Un solo viaje, como los valientes', share: 'lleva dos bolsas del súper en un solo viaje', mass: 0.12, h: 0.78, x: 0.22, len: 0.4, damping: 0.7 },
+  oranges: { title: 'DOS KILOS DE NARANJAS', sub: 'Con mucho, pero mucho vaivén', share: 'va cargado con dos kilos de naranjas', mass: 0.18, h: 0.78, x: 0.17, len: 0.55, damping: 0.35 },
+  twobags: { title: 'DOS BOLSAS DEL SÚPER', sub: 'Un solo viaje, como los valientes', share: 'lleva dos bolsas del súper en un solo viaje', mass: 0.16, h: 0.78, x: 0.22, len: 0.42, damping: 0.5 },
 };
 
 interface Pendulum { x: number; h: number; angle: number; vel: number }
@@ -110,7 +111,7 @@ export class CarriedItem {
 /** Cuándo aparece y cuándo suelta cada encargo. */
 export class ItemSchedule {
   current: CarriedItem | null = null;
-  static readonly FIRST = 21;
+  static readonly FIRST = 11;
   static readonly DURATION = 17;
   static readonly GAP = 5;
   private nextAt = ItemSchedule.FIRST;
@@ -131,7 +132,7 @@ export class ItemSchedule {
       this.nextAt = x + ItemSchedule.GAP;
       return 'drop';
     }
-    if (!this.current && x >= this.nextAt) {
+    if (!this.current && x >= this.nextAt && !nearDoor(x, 3, 5)) {
       const pool = (Object.keys(ITEMS) as ItemKind[]).filter((k) => k !== this.last);
       this.last = this.queue.shift() ?? this.rng.pick(pool);
       this.current = new CarriedItem(this.last);

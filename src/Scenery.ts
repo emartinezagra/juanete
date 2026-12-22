@@ -1,7 +1,7 @@
 import type { Obstacle } from './ObstacleManager.ts';
 import { OBSTACLE_NAMES } from './ObstacleManager.ts';
 import { BACKDROPS, backdrop, door, lights, prop, sceneBall, sceneObstacle, THEMES } from './sceneArt.ts';
-import { nearDoor, STAGE_LENGTH, stageIndex, type Scene } from './StageManager.ts';
+import { nearDoor, stageIndex, stageStart, type Scene } from './StageManager.ts';
 import { DROP_FALL, HAZARD_LABELS } from './HazardManager.ts';
 import { drawBall, drawDrop } from './hazardArt.ts';
 import type { World } from './World.ts';
@@ -41,7 +41,7 @@ export class Scenery {
   camD = 0;
   shake = 0;
   private sprites: HTMLCanvasElement[] = [];
-  private indoor: Record<Exclude<Scene, 'street'>, HTMLCanvasElement[]> = { bar: [], concert: [], clinic: [] };
+  private indoor: Record<Exclude<Scene, 'street'>, HTMLCanvasElement[]> = { bar: [], concert: [], clinic: [], xmas: [], village: [] };
   private spriteKey = '';
   private dots: CanvasPattern | null = null;
 
@@ -55,7 +55,7 @@ export class Scenery {
 
   /** Las fachadas se pintan una vez en memoria: por frame solo se copian. */
   buildSprites(dpr: number, force = false) {
-    const res = Math.min(1.5, dpr) * this.ppm;
+    const res = Math.min(1.3, dpr) * this.ppm;
     const key = `${Math.round(res / 8)}`;
     if (key === this.spriteKey && !force) return;
     this.spriteKey = key;
@@ -96,13 +96,13 @@ export class Scenery {
     return this.groundY + (-(w.terrain.height(x) - this.camH) + (d - this.camD * 0.6) * DEPTH_Y + off * (1 + d * 0.15)) * this.ppm;
   }
 
-  /** Pinta cada escenario visible en su trozo de pantalla: al llegar a los 50 m se ve entrar el siguiente. */
+  /** Pinta cada escenario visible en su trozo de pantalla: al llegar a la puerta se ve entrar el siguiente. */
   draw(c: Ctx, w: World, markers: Marker[], t: number) {
     const left = stageIndex(this.camX - this.anchorX / this.ppm - 0.2);
     const right = stageIndex(this.camX + (this.W - this.anchorX) / this.ppm + 0.2);
     for (let i = left; i <= right; i++) {
-      const a = i === left ? -20 : this.sx(i * STAGE_LENGTH);
-      const b = i === right ? this.W + 20 : this.sx((i + 1) * STAGE_LENGTH);
+      const a = i === left ? -20 : this.sx(stageStart(i));
+      const b = i === right ? this.W + 20 : this.sx(stageStart(i + 1));
       c.save();
       c.beginPath();
       c.rect(a, -20, b - a, this.H + 40);
@@ -112,7 +112,7 @@ export class Scenery {
       this.drawGround(c, w, markers, scene, t);
       c.restore();
     }
-    for (let i = left + 1; i <= right; i++) this.at(c, w, i * STAGE_LENGTH, FAR, () => door(c, w.stages.at(i), t));
+    for (let i = left + 1; i <= right; i++) this.at(c, w, stageStart(i), FAR, () => door(c, w.stages.at(i), t));
   }
 
   /** Baldosas de fondo con paralaje. */
@@ -130,7 +130,7 @@ export class Scenery {
   }
 
   private drawIndoors(c: Ctx, scene: Exclude<Scene, 'street'>, t: number) {
-    c.fillStyle = scene === 'bar' ? '#b5523b' : scene === 'concert' ? '#1c1145' : '#8fd8d2';
+    c.fillStyle = { bar: '#b5523b', concert: '#1c1145', clinic: '#8fd8d2', xmas: '#a32638', village: '#7fd0f0' }[scene];
     c.fillRect(-20, -20, this.W + 40, this.H + 40);
     const set = this.indoor[scene];
     const { base } = this.tiles(c, set, (s) => ((s % set.length) + set.length) % set.length);
@@ -234,7 +234,7 @@ export class Scenery {
     }
 
     // Todo lo que va «de pie» en la acera
-    for (let m = Math.max(10, Math.ceil(x0 / 10) * 10); m < x1; m += 10) this.at(c, w, m, NEAR - 0.09, () => text(c, `${m} m`, 0, 0, 0.17, scene === 'concert' ? 'rgba(255,255,255,.75)' : 'rgba(100,55,50,.65)'), true);
+    for (let m = Math.max(10, Math.ceil(x0 / 10) * 10); m < x1; m += 10) this.at(c, w, m, NEAR - 0.09, () => text(c, `${m} m`, 0, 0, 0.17, scene === 'concert' || scene === 'xmas' ? 'rgba(255,255,255,.75)' : 'rgba(100,55,50,.65)'), true);
     for (let s = Math.floor(x0 / th.props) - 1; s * th.props < x1; s++) {
       const px = s * th.props + (scene === 'street' ? 2 + hash(s) * 1.2 : hash(s) * th.props * 0.35);
       if (nearDoor(px, 0.7, 0.7)) continue; // no tapar la puerta

@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   const site = (process.env.SITE_URL ?? (vercel && `https://${vercel}`) ?? loadEnv(mode, process.cwd(), 'SITE_').SITE_URL ?? '').replace(/\/?$/, '/');
   const local = JSON.stringify(site === '/' ? '' : site);
   return {
-    define: { __SITE_URL__: local, __HAS_MUSIC_FILE__: JSON.stringify(existsSync('public/musica.mp3')) },
+    define: { __API_URL__: JSON.stringify(process.env.API_URL ?? ''), __SITE_URL__: local, __HAS_MUSIC_FILE__: JSON.stringify(existsSync('public/musica.mp3')) },
     base: './', // rutas relativas: funciona en la raíz de un dominio o en una subcarpeta
     build: { target: ['es2020', 'safari14'], assetsInlineLimit: 0 },
     plugins: [{ name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', site === '/' ? './' : site) }],

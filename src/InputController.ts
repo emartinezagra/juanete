@@ -25,6 +25,7 @@ export class InputController {
     area.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement) return; // escribiendo el nombre
       const d = keyDir(e.key);
       if (d) {
         e.preventDefault();

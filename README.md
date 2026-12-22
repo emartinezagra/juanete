@@ -32,9 +32,20 @@ también las pruebas en local compartirán ya el enlace público.
 
 ## Escenarios
 
-Se empieza en la calle y cada 50 m se cruza una puerta a otro sitio (bar, concierto o clínica dental, al azar y sin repetir
+Se empieza en la calle y a los 25 m, y después cada 50, se cruza una puerta a otro sitio (bar, concierto, clínica dental, cena de Navidad o pueblo, al azar y sin repetir
 seguido). Cada nivel es más rápido y más inestable. La duración y los textos están en `src/StageManager.ts`; los nombres de
 los obstáculos, en `src/ObstacleManager.ts`; las frases de cada sitio, en `src/phrases.ts` (`SCENE_IDLE`, `SCENE_TRIP`, `FALL_SCENE`).
+
+## Contador, ranking y nombres
+
+- **Retos con nombre y ranking del grupo:** viajan en el propio enlace (`?challenge=127&de=Gabino&r=Gabino.127_Ana.90`). No necesitan servidor.
+- **Contador de visitas y ranking mundial:** función de Vercel en `api/juego.js` con Redis. Para activarla:
+  1. En el proyecto de Vercel, *Storage* → *Create Database* → *Upstash for Redis* (plan gratuito) → conectar al proyecto.
+  2. *Settings* → *Environment Variables* → `CLAVE_PANEL` con una contraseña de 8 caracteres o más.
+  3. *Deployments* → último → *Redeploy*.
+  4. Panel privado: `https://TU-PROYECTO.vercel.app/api/juego?panel=TU_CLAVE` (visitas, partidas y borrar nombres del ranking).
+- Para que la copia de GitHub Pages cuente también, crear la variable de repositorio `API_URL` con `https://TU-PROYECTO.vercel.app/api/juego`.
+- No se guardan IP ni datos personales: solo totales y, si el jugador lo escribe, su nombre con su mejor marca.
 
 ## Música
 

@@ -1,4 +1,5 @@
 import { ellipse, INK, inked, poly, rrect, type Ctx } from './draw.ts';
+import { drawCheese, drawMelon, drawTurkey, drawTurron } from './sceneArt2.ts';
 import { drawBeer, drawBrush, drawGuitar, drawTooth } from './sceneArt.ts';
 import type { DropSkin } from './HazardManager.ts';
 
@@ -8,6 +9,10 @@ export function drawDrop(c: Ctx, skin: DropSkin) {
   else if (skin === 'guitar') drawGuitar(c);
   else if (skin === 'tooth') drawTooth(c);
   else if (skin === 'brush') drawBrush(c);
+  else if (skin === 'turkey') drawTurkey(c);
+  else if (skin === 'turron') drawTurron(c);
+  else if (skin === 'cheese') drawCheese(c);
+  else if (skin === 'melon') drawMelon(c);
   else if (skin === 'pot') {
     c.strokeStyle = '#2f8f4e'; c.lineWidth = 0.035; c.beginPath(); c.moveTo(0, -0.1); c.lineTo(0, -0.3); c.moveTo(0, -0.14); c.lineTo(-0.11, -0.22); c.stroke();
     for (let i = 0; i < 5; i++) { const a = i * 1.257; ellipse(c, Math.sin(a) * 0.075, -0.33 + Math.cos(a) * 0.075, 0.05, 0.05); inked(c, '#ff5d8f', 0.018); }

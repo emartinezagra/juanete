@@ -3,16 +3,16 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 const srv = await preview({ preview: { port: 4195 }, logLevel: 'error' });
 const b = await chromium.launch();
-for (const scene of ['bar', 'concert', 'clinic']) {
+for (const scene of (process.argv[2] ?? 'bar,concert,clinic,xmas,village').split(',')) {
   const pg = await b.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: Number(process.env.DSF ?? 1) });
   pg.on('pageerror', (e) => console.log('ERROR', e.message));
   await pg.goto('http://localhost:4195/?debug'); await pg.waitForTimeout(500);
   await pg.click('#btn-start');
   await pg.evaluate((scene) => {
-    const w = juanete.world; w.stages.order = ['street', scene, 'bar', 'concert', 'clinic'];
+    const w = juanete.world; w.stages.order = ['street', scene, scene, scene];
     juanete.autopilot = (w) => { w.physics.theta *= 0.97; w.physics.omega *= 0.97; return 0; };
     window.jump = (x) => { const p = w.physics; w.obstacles.nextX = 1e9; const d = x - p.x; p.x = x; for (const f of p.feet) { f.x += d; f.from += d; } juanete.scenery.follow(w, 0.016, true); juanete.scenery.camX = x; };
-    jump(48.6);
+    jump(23.6);
   }, scene);
   await pg.waitForTimeout(500); await pg.screenshot({ path: `tests/shots/${scene}-0.png` });
   await pg.waitForTimeout(1200); await pg.screenshot({ path: `tests/shots/${scene}-1.png` });
