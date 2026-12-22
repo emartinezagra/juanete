@@ -19,8 +19,9 @@ export const HIT: Record<Exclude<HazardKind, 'drop'> | DropSkin, string[]> = {
 export const hazardKey = (h: Hazard) => (h.kind === 'drop' ? h.skin : h.kind);
 export const SHOUTS = ['¡UY-UY-UY-UY-UY!', '¡BEEEEEE!', '¡HIP! ¡Perdón!', '¡AAAH-iiiii-OOOH!', '¡Yodel-iii-JUUU!', '¡Mamáááá!', '¡iiiIIIIIH!', '¡Ay! ¡Ay! ¡AY!', '¡Uoooo-OOO-oooh!', '¡Ji, ji... AY!'];
 export const MISS = ['¡Por los pelos! Y tengo muchos.', '¡Ja! ¡Has fallado, Puri!', '¡Reflejos de gacela coja!'];
-export const SAVED = ['¡Controlado! Todo controlado.', '¡Si es que soy un gimnasta!', '¡Ha sido aposta!', '¡Olé mis pies!'];
+export const SAVED = ['¡Esto con un Invisalign se arregla!', '¡Controlado! Todo controlado.', '¡Si es que soy un gimnasta!', '¡Ha sido aposta!', '¡Olé mis pies!'];
 export const IDLE = [
+  'Cuando Gabino vino al mundo...', 'Esto con un Invisalign se arregla.',
   'Bailando con mis amigos pierdo el control...', '¡No pienso pagar, pagar por entrar en tu mierda de bar!',
   '¿Cómo que con vendas no se entra? ¡Si van a juego con la bata!', 'Yo no ando raro. Es que llevo el ritmo por dentro.',
   'Una copa y me voy. Bueno, me caigo.', 'En mis tiempos yo cerraba las discotecas. Ahora, ni la puerta.',
